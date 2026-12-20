@@ -1,0 +1,219 @@
+import assert from 'node:assert/strict';
+import { runBriefPipeline, type ProposalFn } from '../pipeline';
+import { LLMProposalSchema } from '../llm';
+import { checkRateLimit } from '../rateLimit';
+import { BriefResultSchema } from '../schema';
+
+let passed = 0;
+
+async function check(name: string, fn: () => void | Promise<void>): Promise<void> {
+  try {
+    await fn();
+    passed += 1;
+    console.log(`PASS: ${name}`);
+  } catch (err) {
+    console.error(`FAIL: ${name}`);
+    throw err;
+  }
+}
+
+async function main(): Promise<void> {
+  // 1. Full pipeline with PII masking/unmasking, hallucinated quote downgrade,
+  //    vague terms detection, checklist enforcement, and strict Zod validation.
+  await check(
+    'runBriefPipeline masks PII before LLM, unmasks locally, downgrades hallucinated quotes, applies vague terms + checklist',
+    async () => {
+      const rawEmail = 'owner.ramesh@jaipurbakes.in';
+      const rawPhone = '+91 98765 43210';
+      const rawUpi = 'ramesh@okaxis';
+
+      const rawRequest = [
+        'Bhai ek simple sa modern website chahiye hamari bakery ke liye.',
+        `WhatsApp order button lagana hai. Call karo ${rawPhone} ya email ${rawEmail}.`,
+        `Advance payment UPI: ${rawUpi}. Jaldi bana dena!`,
+      ].join('\n');
+
+      let capturedMaskedText = '';
+
+      const mockProposalFn: ProposalFn = async (maskedText, requestedWorkType) => {
+        capturedMaskedText = maskedText;
+        assert.equal(requestedWorkType, 'auto');
+
+        // Confirm NO raw PII ever reached the LLM proposal function
+        assert.ok(!maskedText.includes(rawEmail), 'Raw email leaked to LLM!');
+        assert.ok(!maskedText.includes(rawPhone), 'Raw phone leaked to LLM!');
+        assert.ok(!maskedText.includes(rawUpi), 'Raw UPI ID leaked to LLM!');
+
+        // Confirm masked placeholders are present
+        assert.ok(maskedText.includes('[EMAIL_1]'));
+        assert.ok(maskedText.includes('[PHONE_1]'));
+        assert.ok(maskedText.includes('[UPI_1]'));
+
+        const proposal = LLMProposalSchema.parse({
+          detectedWorkType: 'website_app',
+          confirmed: [
+            {
+              category: 'features',
+              label: 'WhatsApp order button and contact info [PHONE_1]',
+              note: 'Client asked for call on [PHONE_1] and email [EMAIL_1]',
+              quoteText: `WhatsApp order button lagana hai. Call karo [PHONE_1] ya email [EMAIL_1].`,
+            },
+            {
+              category: 'deadline',
+              label: 'Launch in 3 days',
+              note: 'Confirmed urgent launch',
+              quoteText: 'Deliver the entire site in 3 days flat', // Hallucinated!
+            },
+          ],
+          unclear: [
+            {
+              category: 'budget',
+              label: 'Advance payment via [UPI_1]',
+              note: 'Total budget amount not mentioned',
+              quoteText: 'Advance payment UPI: [UPI_1].',
+            },
+          ],
+          missing: [],
+          deliverables: ['Bakery website with contact [EMAIL_1]'],
+          questions: [
+            {
+              priority: 2,
+              question: 'Should we display [PHONE_1] in the website header?',
+              options: ['Yes', 'No'],
+            },
+          ],
+        });
+
+        return {
+          proposal,
+          modelUsed: 'mock-gemini-2.5-flash',
+        };
+      };
+
+      const result = await runBriefPipeline(rawRequest, 'auto', mockProposalFn);
+
+      // Final output must pass strict BriefResultSchema
+      const parsed = BriefResultSchema.parse(result);
+
+      // Sanity check mock ran
+      assert.ok(capturedMaskedText.length > 0);
+
+      // Work type resolved from detectedWorkType
+      assert.equal(parsed.workType, 'website_app');
+      assert.equal(parsed.meta.modelUsed, 'mock-gemini-2.5-flash');
+
+      // Quote verification counts: 2 valid (1 confirmed + 1 unclear), 1 hallucinated dropped
+      assert.equal(parsed.meta.verifiedQuoteCount, 2);
+      assert.equal(parsed.meta.droppedQuoteCount, 1);
+
+      // Valid confirmed item restored PII and verified quote offsets accurately
+      assert.equal(parsed.confirmed.length, 1);
+      const confirmedItem = parsed.confirmed[0];
+      assert.ok(confirmedItem.label.includes(rawPhone));
+      assert.ok(!confirmedItem.label.includes('[PHONE_1]'));
+      assert.ok(confirmedItem.note.includes(rawPhone));
+      assert.ok(confirmedItem.note.includes(rawEmail));
+      assert.equal(confirmedItem.quote?.verified, true);
+      assert.equal(
+        rawRequest.slice(confirmedItem.quote!.startIndex, confirmedItem.quote!.endIndex),
+        confirmedItem.quote!.text
+      );
+
+      // Hallucinated confirmed item was downgraded to unclear
+      const downgraded = parsed.unclear.find((i) => i.category === 'deadline');
+      assert.ok(downgraded, 'Hallucinated confirmed item must move to unclear');
+      assert.equal(downgraded.quote?.verified, false);
+      assert.ok(
+        downgraded.note.includes(
+          '(Quote could not be verified in original text — please confirm)'
+        )
+      );
+
+      // Unclear item, deliverable, and question all unmasked PII locally
+      const budgetItem = parsed.unclear.find((i) => i.category === 'budget');
+      assert.ok(budgetItem?.label.includes(rawUpi));
+      assert.ok(budgetItem?.quote?.verified);
+      assert.ok(parsed.deliverables[0].text.includes(rawEmail));
+      assert.ok(parsed.questions[0].question.includes(rawPhone));
+
+      // No masked tokens left anywhere in final serialized output
+      const serialized = JSON.stringify(parsed);
+      assert.ok(!serialized.includes('[EMAIL_1]'));
+      assert.ok(!serialized.includes('[PHONE_1]'));
+      assert.ok(!serialized.includes('[UPI_1]'));
+
+      // Vague terms detected deterministically
+      const vagueTerms = parsed.vagueTerms.map((v) => v.term.toLowerCase());
+      assert.ok(vagueTerms.includes('simple sa'));
+      assert.ok(vagueTerms.includes('modern'));
+      assert.ok(vagueTerms.includes('jaldi'));
+
+      // Checklist enforced missing required categories & default exclusions
+      assert.ok(
+        parsed.missing.some(
+          (m) => m.category === 'pages_screens' && m.source === 'checklist_rule'
+        )
+      );
+      assert.ok(
+        parsed.missing.some(
+          (m) => m.category === 'content_owner' && m.source === 'checklist_rule'
+        )
+      );
+      assert.ok(parsed.notIncluded.length >= 5);
+    }
+  );
+
+  // 2. Explicit workType overrides detectedWorkType
+  await check('runBriefPipeline respects explicit requestedWorkType over auto-detection', async () => {
+    const mockProposalFn: ProposalFn = async () => ({
+      proposal: LLMProposalSchema.parse({
+        detectedWorkType: 'general',
+        confirmed: [],
+        unclear: [],
+        missing: [],
+        deliverables: ['Logo files'],
+        questions: [],
+      }),
+      modelUsed: 'mock-model',
+    });
+
+    const result = await runBriefPipeline(
+      'Need a clean logo design ASAP',
+      'design',
+      mockProposalFn
+    );
+
+    assert.equal(result.workType, 'design');
+    assert.ok(
+      result.missing.some((m) => m.category === 'brand_direction'),
+      'Expected design checklist category'
+    );
+  });
+
+  // 3. Rate limiter blocks request #13 within 60 seconds
+  await check('checkRateLimit allows 12 requests and blocks request #13 per IP', () => {
+    const testIp = `test-ip-${Date.now()}`;
+    const otherIp = `other-ip-${Date.now()}`;
+
+    for (let i = 1; i <= 12; i += 1) {
+      const res = checkRateLimit(testIp);
+      assert.equal(res.allowed, true, `Request #${i} should be allowed`);
+      assert.equal(res.retryAfterSec, 0);
+    }
+
+    const blocked = checkRateLimit(testIp);
+    assert.equal(blocked.allowed, false, 'Request #13 must be blocked');
+    assert.ok(blocked.retryAfterSec >= 1 && blocked.retryAfterSec <= 60);
+
+    // Different IP should still be allowed
+    const otherRes = checkRateLimit(otherIp);
+    assert.equal(otherRes.allowed, true);
+  });
+
+  console.log(`\nALL ${passed} API PIPELINE CHECKS PASSED!`);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
