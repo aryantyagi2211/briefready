@@ -71,9 +71,12 @@ export async function POST(req: Request): Promise<Response> {
     }
 
     if (err instanceof UpstreamLLMError) {
+      console.error('[BriefReady /api/analyze] UpstreamLLMError:', err.message);
       return Response.json({ error: err.message }, { status: 502 });
     }
 
+    const safeName = err instanceof Error ? err.name : 'UnknownError';
+    console.error('[BriefReady /api/analyze] Unexpected error:', { name: safeName });
     return Response.json(
       { error: 'An unexpected error occurred while analyzing the request.' },
       { status: 500 }

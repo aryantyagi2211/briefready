@@ -354,6 +354,46 @@ export async function proposeBrief(
     throw new MissingApiKeyError();
   }
 
+function sanitizeErrorMessage(raw: string): string {
+  return raw
+    .replace(/AIza[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
+    .replace(/sk-[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
+    .replace(/Bearer\s+[0-9A-Za-z._-]+/gi, 'Bearer [REDACTED]')
+    .slice(0, 300);
+}
+
+function logUpstreamError(
+  provider: 'gemini' | 'openai',
+  model: string,
+  err: unknown
+): void {
+  const errObj =
+    typeof err === 'object' && err !== null
+      ? (err as { name?: unknown; status?: unknown; code?: unknown; message?: unknown })
+      : null;
+
+  const name = typeof errObj?.name === 'string' ? errObj.name : 'UnknownError';
+  const status =
+    typeof errObj?.status === 'number' || typeof errObj?.status === 'string'
+      ? errObj.status
+      : undefined;
+  const code =
+    typeof errObj?.code === 'number' || typeof errObj?.code === 'string'
+      ? errObj.code
+      : undefined;
+  const rawMessage =
+    typeof errObj?.message === 'string' ? errObj.message : String(err);
+
+  console.error('[BriefReady LLM Error]', {
+    provider,
+    model,
+    name,
+    status,
+    code,
+    message: sanitizeErrorMessage(rawMessage),
+  });
+}
+
   let primaryFailed = false;
 
   if (geminiKey) {
@@ -365,7 +405,8 @@ export async function proposeBrief(
         requestedWorkType
       );
       return { proposal, modelUsed: geminiModel };
-    } catch {
+    } catch (err) {
+      logUpstreamError('gemini', geminiModel, err);
       primaryFailed = true;
     }
   }
@@ -379,7 +420,8 @@ export async function proposeBrief(
         requestedWorkType
       );
       return { proposal, modelUsed: openaiModel };
-    } catch {
+    } catch (err) {
+      logUpstreamError('openai', openaiModel, err);
       throw new UpstreamLLMError();
     }
   }
