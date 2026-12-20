@@ -47,7 +47,7 @@ Every AI proposal passes through deterministic TypeScript checks and strict Zod 
 - **`POST`-Only Mutations:** All state-changing endpoints use `POST` (never `GET`) so link-preview bots cannot mutate or delete data.
 - **Rate Limiting & Input Validation:** In-memory sliding-window IP rate limiter (**12 req / 60s** per IP), strict Zod body validation, and regex validation on all session IDs.
 - **Data Minimization & DPDP Principles:** 180-day TTL on stored sessions and one-click immediate deletion of both edit and client keys. BriefReady creates a **working project record, not a legal contract**.
-- **AI Disclosure:** Primary extraction uses Google Gemini API (`gemini-2.5-flash` via `@google/genai`) with an optional OpenAI-compatible fallback (`gpt-4o-mini` via native `fetch`). AI coding tools were used to assist in scaffolding, testing, and refining this project.
+- **AI Disclosure:** Primary extraction uses Google Gemini API (`gemini-3.5-flash-lite` via `@google/genai`) with an optional OpenAI-compatible fallback (`gpt-4o-mini` via native `fetch`). AI coding tools were used to assist in scaffolding, testing, and refining this project.
 
 ---
 
@@ -58,7 +58,7 @@ Copy `.env.example` to `.env.local` for local development (or set these in Verce
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
 | `GEMINI_API_KEY` | **Yes** | — | Google Gemini API key for `POST /api/analyze` |
-| `GEMINI_MODEL` | No | `gemini-2.5-flash` | Gemini model identifier |
+| `GEMINI_MODEL` | No | `gemini-3.5-flash-lite` | Gemini model identifier |
 | `OPENAI_API_KEY` | No | — | Optional OpenAI-compatible fallback API key |
 | `OPENAI_MODEL` | No | `gpt-4o-mini` | Optional fallback model identifier |
 | `UPSTASH_REDIS_REST_URL` | Recommended* | — | Upstash Redis REST URL for persistent 180-day sessions |

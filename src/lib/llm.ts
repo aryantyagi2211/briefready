@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { WorkTypeSchema, type WorkType } from './schema';
 
 const REQUEST_TIMEOUT_MS = 15_000;
-const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 
 export class MissingApiKeyError extends Error {
@@ -236,7 +236,7 @@ async function callGemini(
   maskedText: string,
   requestedWorkType: WorkType | 'auto'
 ): Promise<LLMProposal> {
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: 'v1beta' } });
 
   return callWithRetry(async (retryHint) => {
     const controller = new AbortController();
