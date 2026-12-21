@@ -31,6 +31,12 @@ const WORK_TYPE_OPTIONS: Array<{ value: WorkTypeSelection; label: string }> = [
   { value: 'general', label: 'General' },
 ];
 
+const SAMPLE_NOTE_CLASSES = [
+  'paper-sample-chip-green',
+  'paper-sample-chip-amber',
+  'paper-sample-chip-rose',
+] as const;
+
 export function IntakePanel({
   requestText,
   onRequestTextChange,
@@ -150,13 +156,13 @@ export function IntakePanel({
             Try a sample request
           </p>
           <div className="flex flex-wrap gap-2">
-            {SAMPLE_REQUESTS.map((sample) => (
+            {SAMPLE_REQUESTS.map((sample, index) => (
               <button
                 key={sample.id}
                 type="button"
                 onClick={() => onLoadSample(sample)}
                 title={sample.description}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#d6cbb8] bg-white px-3 py-2 text-xs font-medium text-[#1e1914] transition hover:bg-[#f3ece0]"
+                className={`paper-sample-chip ${SAMPLE_NOTE_CLASSES[index % SAMPLE_NOTE_CLASSES.length]}`}
               >
                 <Sparkles className="h-4 w-4 text-[#ff6b1a]" />
                 {sample.title}

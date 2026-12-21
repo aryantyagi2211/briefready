@@ -157,11 +157,25 @@ export default function HomePage() {
                 aria-labelledby="workspace-tab-review"
                 className="grid grid-cols-1 items-start gap-6 pt-3 lg:grid-cols-12"
               >
-                <div className="lg:col-span-5">
+                <div className="space-y-5 lg:col-span-5">
                   <SourceRequestPanel
                     brief={workspace.brief}
                     activeQuote={workspace.activeQuote}
                     onClearActiveQuote={() => workspace.setActiveQuote(null)}
+                  />
+                  <QuestionsAndExportBar
+                    brief={workspace.brief}
+                    onUpdateQuestion={workspace.updateQuestion}
+                    onAddQuestion={workspace.addQuestion}
+                    onDeleteQuestion={workspace.deleteQuestion}
+                    onDownloadMarkdown={workspace.downloadMarkdown}
+                    onExportJson={workspace.exportJson}
+                    onNewRequest={resetWorkspace}
+                    onCreateClientLink={workspace.createClientLink}
+                    isCreatingLink={workspace.isCreatingLink}
+                    sessionLinks={workspace.sessionLinks}
+                    linkError={workspace.linkError}
+                    showQuestions={false}
                   />
                 </div>
                 <div className="space-y-5 lg:col-span-7">
@@ -195,6 +209,7 @@ export default function HomePage() {
                     isCreatingLink={workspace.isCreatingLink}
                     sessionLinks={workspace.sessionLinks}
                     linkError={workspace.linkError}
+                    showExport={false}
                   />
                 </div>
               </div>

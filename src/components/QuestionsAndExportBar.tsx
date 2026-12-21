@@ -37,6 +37,8 @@ interface QuestionsAndExportBarProps {
   isCreatingLink?: boolean;
   sessionLinks?: SessionLinks | null;
   linkError?: string | null;
+  showQuestions?: boolean;
+  showExport?: boolean;
 }
 
 const PRIORITY_BADGES: Record<
@@ -72,6 +74,8 @@ export function QuestionsAndExportBar({
   isCreatingLink = false,
   sessionLinks = null,
   linkError = null,
+  showQuestions = true,
+  showExport = true,
 }: QuestionsAndExportBarProps) {
   const [newQuestion, setNewQuestion] = useState('');
   const [newPriority, setNewPriority] = useState<1 | 2 | 3>(2);
@@ -128,10 +132,11 @@ export function QuestionsAndExportBar({
   return (
     <div className="space-y-5">
       {/* Prioritised Client Questions */}
-      <section
-        aria-label="Prioritised Client Questions"
-        className="paper-sheet p-5"
-      >
+      {showQuestions && (
+        <section
+          aria-label="Prioritised Client Questions"
+          className="paper-sheet p-5"
+        >
         <div className="mb-3.5 flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
             <MessageCircle className="h-4 w-4 text-blue-600" />
@@ -237,13 +242,15 @@ export function QuestionsAndExportBar({
             Add question
           </button>
         </form>
-      </section>
+        </section>
+      )}
 
       {/* Export & Copy Action Bar */}
-      <section
-        aria-label="Export and copy actions"
-        className="paper-sheet p-5"
-      >
+      {showExport && (
+        <section
+          aria-label="Export and copy actions"
+          className="paper-sheet p-5"
+        >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-slate-900">
             Share &amp; Export
@@ -439,7 +446,8 @@ export function QuestionsAndExportBar({
             </div>
           </div>
         )}
-      </section>
+        </section>
+      )}
     </div>
   );
 }
