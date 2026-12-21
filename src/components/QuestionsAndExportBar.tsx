@@ -39,6 +39,7 @@ interface QuestionsAndExportBarProps {
   linkError?: string | null;
   showQuestions?: boolean;
   showExport?: boolean;
+  showSecondaryActions?: boolean;
 }
 
 const PRIORITY_BADGES: Record<
@@ -76,6 +77,7 @@ export function QuestionsAndExportBar({
   linkError = null,
   showQuestions = true,
   showExport = true,
+  showSecondaryActions = true,
 }: QuestionsAndExportBarProps) {
   const [newQuestion, setNewQuestion] = useState('');
   const [newPriority, setNewPriority] = useState<1 | 2 | 3>(2);
@@ -252,7 +254,7 @@ export function QuestionsAndExportBar({
           className="paper-sheet p-5"
         >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-slate-900">
+          <h2 className="font-[family-name:var(--font-display)] text-2xl text-[#1e1914]">
             Share &amp; Export
           </h2>
           {copiedTarget && (
@@ -305,51 +307,52 @@ export function QuestionsAndExportBar({
           </button>
         </div>
 
-        {/* Secondary utility buttons */}
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={onDownloadMarkdown}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Download .md
-          </button>
-
-          <button
-            type="button"
-            onClick={onExportJson}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
-          >
-            <FileJson className="h-3.5 w-3.5" />
-            Export .json
-          </button>
-
-          <button
-            type="button"
-            onClick={onNewRequest}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            New Request
-          </button>
-
-          {onCreateClientLink && (
+        {showSecondaryActions && (
+          <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={isCreatingLink}
-              onClick={onCreateClientLink}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 disabled:opacity-50"
+              onClick={onDownloadMarkdown}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
             >
-              {isCreatingLink ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Link2 className="h-3.5 w-3.5" />
-              )}
-              Create Client Link
+              <Download className="h-3.5 w-3.5" />
+              Download .md
             </button>
-          )}
-        </div>
+
+            <button
+              type="button"
+              onClick={onExportJson}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+            >
+              <FileJson className="h-3.5 w-3.5" />
+              Export .json
+            </button>
+
+            <button
+              type="button"
+              onClick={onNewRequest}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              New Request
+            </button>
+
+            {onCreateClientLink && (
+              <button
+                type="button"
+                disabled={isCreatingLink}
+                onClick={onCreateClientLink}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 disabled:opacity-50"
+              >
+                {isCreatingLink ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Link2 className="h-3.5 w-3.5" />
+                )}
+                Create Client Link
+              </button>
+            )}
+          </div>
+        )}
 
         {linkError && (
           <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">

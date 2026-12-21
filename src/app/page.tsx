@@ -177,6 +177,7 @@ export default function HomePage() {
                     sessionLinks={workspace.sessionLinks}
                     linkError={workspace.linkError}
                     showQuestions={false}
+                    showSecondaryActions={false}
                   />
                 </div>
                 <div className="space-y-5 lg:col-span-7">
