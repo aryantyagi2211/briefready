@@ -27,28 +27,45 @@ body {
   font-family: var(--font-sans);
 }
 
-html {
+html,
+.paper-sticky-stack {
   scrollbar-color: #b8a78d #f3e8d3;
   scrollbar-width: thin;
 }
 
-html::-webkit-scrollbar {
+html::-webkit-scrollbar,
+.paper-sticky-stack::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
-html::-webkit-scrollbar-track {
+html::-webkit-scrollbar-track,
+.paper-sticky-stack::-webkit-scrollbar-track {
   background: #f3e8d3;
 }
 
-html::-webkit-scrollbar-thumb {
+html::-webkit-scrollbar-thumb,
+.paper-sticky-stack::-webkit-scrollbar-thumb {
   background: #b8a78d;
   border: 1px solid #f3e8d3;
   border-radius: 999px;
 }
 
-html::-webkit-scrollbar-thumb:hover {
+html::-webkit-scrollbar-thumb:hover,
+.paper-sticky-stack::-webkit-scrollbar-thumb:hover {
   background: #9c896b;
+}
+
+@media (min-width: 64rem) {
+  .paper-sticky-stack {
+    position: sticky;
+    top: 5rem;
+    max-height: calc(100vh - 9.5rem);
+    align-self: flex-start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.5rem;
+  }
 }
 
 .paper-canvas {

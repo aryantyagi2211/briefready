@@ -10,6 +10,7 @@ interface SourceRequestPanelProps {
   brief: BriefResult;
   activeQuote: ActiveQuote | null;
   onClearActiveQuote: () => void;
+  sticky?: boolean;
 }
 
 interface TextSegment {
@@ -83,6 +84,7 @@ export function SourceRequestPanel({
   brief,
   activeQuote,
   onClearActiveQuote,
+  sticky = true,
 }: SourceRequestPanelProps) {
   const firstActiveRef = useRef<HTMLElement | null>(null);
 
@@ -105,7 +107,7 @@ export function SourceRequestPanel({
   return (
     <aside
       aria-label="Original client request"
-      className="relative paper-sheet-shadow lg:sticky lg:top-20"
+      className={`relative paper-sheet-shadow ${sticky ? 'lg:sticky lg:top-20' : ''}`}
     >
       <span aria-hidden="true" className="paper-tape absolute -top-2 right-6 z-10 h-4 w-16 rotate-2" />
       <div className="paper-sheet p-4 sm:p-5">

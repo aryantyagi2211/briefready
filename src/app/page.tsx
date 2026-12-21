@@ -157,11 +157,12 @@ export default function HomePage() {
                 aria-labelledby="workspace-tab-review"
                 className="grid grid-cols-1 items-start gap-6 pt-3 lg:grid-cols-12"
               >
-                <div className="space-y-5 lg:col-span-5">
+                <div className="paper-sticky-stack space-y-5 lg:col-span-5">
                   <SourceRequestPanel
                     brief={workspace.brief}
                     activeQuote={workspace.activeQuote}
                     onClearActiveQuote={() => workspace.setActiveQuote(null)}
+                    sticky={false}
                   />
                   <QuestionsAndExportBar
                     brief={workspace.brief}
