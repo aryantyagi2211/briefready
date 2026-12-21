@@ -2,9 +2,9 @@ import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import { WorkTypeSchema, type WorkType } from './schema';
 
-const REQUEST_TIMEOUT_MS = 15_000;
-const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
-const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
+export const REQUEST_TIMEOUT_MS = 15_000;
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+export const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 
 export class MissingApiKeyError extends Error {
   constructor(
@@ -23,6 +23,255 @@ export class UpstreamLLMError extends Error {
     this.name = 'UpstreamLLMError';
   }
 }
+
+function sanitizeErrorMessage(raw: string): string {
+  return raw
+    .replace(/AIza[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
+    .replace(/sk-[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
+    .replace(/Bearer\s+[0-9A-Za-z._-]+/gi, 'Bearer [REDACTED]')
+    .slice(0, 300);
+}
+
+function logUpstreamError(
+  provider: 'gemini' | 'openai',
+  model: string,
+  err: unknown
+): void {
+  const errObj =
+    typeof err === 'object' && err !== null
+      ? (err as { name?: unknown; status?: unknown; code?: unknown; message?: unknown })
+      : null;
+
+  const name = typeof errObj?.name === 'string' ? errObj.name : 'UnknownError';
+  const status =
+    typeof errObj?.status === 'number' || typeof errObj?.status === 'string'
+      ? errObj.status
+      : undefined;
+  const code =
+    typeof errObj?.code === 'number' || typeof errObj?.code === 'string'
+      ? errObj.code
+      : undefined;
+  const rawMessage =
+    typeof errObj?.message === 'string' ? errObj.message : String(err);
+
+  console.error('[BriefReady LLM Error]', {
+    provider,
+    model,
+    name,
+    status,
+    code,
+    message: sanitizeErrorMessage(rawMessage),
+  });
+}
+
+function extractJsonText(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.startsWith('```')) {
+    return trimmed
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '')
+      .trim();
+  }
+  return trimmed;
+}
+
+async function callWithRetry<T>(
+  schema: z.ZodType<T>,
+  generateFn: (retryHint?: string) => Promise<string>
+): Promise<T> {
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const retryHint =
+      attempt === 0
+        ? undefined
+        : lastError instanceof z.ZodError
+          ? 'Schema fields or types did not match'
+          : 'Output was not valid JSON';
+
+    const rawText = await generateFn(retryHint);
+
+    try {
+      const cleaned = extractJsonText(rawText);
+      const parsedJson: unknown = JSON.parse(cleaned);
+      return schema.parse(parsedJson);
+    } catch (err) {
+      lastError = err;
+      if (attempt === 1) {
+        throw new UpstreamLLMError(
+          'The AI returned an unexpected response format. Please try again.'
+        );
+      }
+    }
+  }
+
+  throw new UpstreamLLMError();
+}
+
+interface OpenAIChatCompletionResponse {
+  choices?: Array<{
+    message?: {
+      content?: string | null;
+    };
+  }>;
+}
+
+export interface StructuredGeminiOptions<T> {
+  systemInstruction: string;
+  userPrompt: string;
+  responseJsonSchema: Record<string, unknown>;
+  schema: z.ZodType<T>;
+  openAISchemaSummary: string;
+  temperature?: number;
+}
+
+export interface StructuredGeminiResult<T> {
+  data: T;
+  modelUsed: string;
+}
+
+/**
+ * Shared structured-output helper for all BriefReady AI routes:
+ * - Primary: Gemini (`gemini-3.5-flash-lite` on `v1beta`) with `responseJsonSchema`,
+ *   low temperature, 15s timeout, and 1 retry on JSON/Zod failure.
+ * - Fallback: OpenAI-compatible native `fetch` if Gemini fails and `OPENAI_API_KEY` is set.
+ * - Safe sanitized error logging; never logs API keys or raw user text.
+ */
+export async function callStructuredGemini<T>(
+  options: StructuredGeminiOptions<T>
+): Promise<StructuredGeminiResult<T>> {
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  const geminiModel = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  const openaiKey = process.env.OPENAI_API_KEY?.trim();
+  const openaiModel = process.env.OPENAI_MODEL?.trim() || DEFAULT_OPENAI_MODEL;
+  const temperature = options.temperature ?? 0.1;
+
+  if (!geminiKey && !openaiKey) {
+    throw new MissingApiKeyError();
+  }
+
+  let primaryFailed = false;
+
+  if (geminiKey) {
+    try {
+      const ai = new GoogleGenAI({
+        apiKey: geminiKey,
+        httpOptions: { apiVersion: 'v1beta' },
+      });
+
+      const data = await callWithRetry(options.schema, async (retryHint) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+        const contents = retryHint
+          ? `${options.userPrompt}\n\nPrevious output failed validation (${retryHint}). Return ONLY valid JSON matching the exact schema.`
+          : options.userPrompt;
+
+        try {
+          const response = await ai.models.generateContent({
+            model: geminiModel,
+            contents,
+            config: {
+              systemInstruction: options.systemInstruction,
+              responseMimeType: 'application/json',
+              responseJsonSchema: options.responseJsonSchema,
+              temperature,
+              abortSignal: controller.signal,
+            },
+          });
+
+          if (!response.text) {
+            throw new UpstreamLLMError('Empty response received from Gemini.');
+          }
+
+          return response.text;
+        } finally {
+          clearTimeout(timer);
+        }
+      });
+
+      return { data, modelUsed: geminiModel };
+    } catch (err) {
+      logUpstreamError('gemini', geminiModel, err);
+      primaryFailed = true;
+    }
+  }
+
+  if (openaiKey) {
+    try {
+      const data = await callWithRetry(options.schema, async (retryHint) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+        const userContent = retryHint
+          ? `${options.userPrompt}\n\nPrevious output failed validation (${retryHint}). Return ONLY valid JSON matching the exact schema.`
+          : options.userPrompt;
+
+        try {
+          const res = await fetch('https://api.openai.com/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${openaiKey}`,
+            },
+            body: JSON.stringify({
+              model: openaiModel,
+              temperature,
+              response_format: { type: 'json_object' },
+              messages: [
+                {
+                  role: 'system',
+                  content: `${options.systemInstruction}\n${options.openAISchemaSummary}`,
+                },
+                {
+                  role: 'user',
+                  content: userContent,
+                },
+              ],
+            }),
+            signal: controller.signal,
+          });
+
+          if (!res.ok) {
+            throw new UpstreamLLMError(
+              'Fallback AI provider returned an error. Please try again.'
+            );
+          }
+
+          const payload = (await res.json()) as OpenAIChatCompletionResponse;
+          const content = payload.choices?.[0]?.message?.content;
+          if (!content) {
+            throw new UpstreamLLMError(
+              'Empty response received from fallback AI provider.'
+            );
+          }
+
+          return content;
+        } finally {
+          clearTimeout(timer);
+        }
+      });
+
+      return { data, modelUsed: openaiModel };
+    } catch (err) {
+      logUpstreamError('openai', openaiModel, err);
+      throw new UpstreamLLMError();
+    }
+  }
+
+  if (primaryFailed) {
+    throw new UpstreamLLMError();
+  }
+
+  throw new MissingApiKeyError();
+}
+
+export function sanitizeDelimiter(text: string, tagName: string): string {
+  const regex = new RegExp(`</?${tagName}>`, 'gi');
+  return text.replace(regex, `[${tagName}_tag]`);
+}
+
+// ---------------------------------------------------------------------------
+// Initial Brief Extraction Proposal (used by pipeline.ts / /api/analyze)
+// ---------------------------------------------------------------------------
 
 const ProposedConfirmedItemSchema = z.object({
   category: z.string().min(1),
@@ -77,7 +326,7 @@ const SYSTEM_INSTRUCTION = [
   '- Return ONLY valid JSON matching the exact requested schema.',
 ].join('\n');
 
-const PROPOSAL_JSON_SCHEMA = {
+const PROPOSAL_JSON_SCHEMA: Record<string, unknown> = {
   type: 'object',
   properties: {
     detectedWorkType: {
@@ -149,186 +398,27 @@ const PROPOSAL_JSON_SCHEMA = {
     'deliverables',
     'questions',
   ],
-} as const;
+};
 
-function sanitizeDelimiter(text: string): string {
-  return text.replace(/<\/?client_request>/gi, '[client_request_tag]');
-}
+const PROPOSAL_OPENAI_SCHEMA_SUMMARY =
+  'JSON shape: { detectedWorkType: "website_app"|"design"|"content"|"general", confirmed: [{category,label,note,quoteText}], unclear: [{category,label,note,quoteText|null}], missing: [{category,label,note}], deliverables: string[], questions: [{priority:1|2|3,question,options?:string[]}] }';
 
 function buildUserPrompt(
   maskedText: string,
-  requestedWorkType: WorkType | 'auto',
-  retryHint?: string
+  requestedWorkType: WorkType | 'auto'
 ): string {
   const workTypeLine =
     requestedWorkType === 'auto'
       ? 'Requested work type hint: auto-detect (choose website_app, design, content, or general).'
       : `Requested work type hint: ${requestedWorkType}.`;
 
-  const lines = [
+  return [
     workTypeLine,
     'Extract confirmed, unclear, missing items, deliverables, and prioritized client questions (1=blocker, 2=important, 3=nice-to-confirm) from the client request below.',
     '<client_request>',
-    sanitizeDelimiter(maskedText),
+    sanitizeDelimiter(maskedText, 'client_request'),
     '</client_request>',
-  ];
-
-  if (retryHint) {
-    lines.push('');
-    lines.push(
-      `Previous output failed validation (${retryHint}). Return ONLY valid JSON matching the exact schema.`
-    );
-  }
-
-  return lines.join('\n');
-}
-
-function extractJsonText(raw: string): string {
-  const trimmed = raw.trim();
-  if (trimmed.startsWith('```')) {
-    return trimmed
-      .replace(/^```(?:json)?\s*/i, '')
-      .replace(/\s*```$/, '')
-      .trim();
-  }
-  return trimmed;
-}
-
-function parseAndValidateProposal(rawText: string): LLMProposal {
-  const cleaned = extractJsonText(rawText);
-  const parsedJson: unknown = JSON.parse(cleaned);
-  return LLMProposalSchema.parse(parsedJson);
-}
-
-async function callWithRetry(
-  generateFn: (retryHint?: string) => Promise<string>
-): Promise<LLMProposal> {
-  let lastError: unknown;
-
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    const retryHint =
-      attempt === 0
-        ? undefined
-        : lastError instanceof z.ZodError
-          ? 'Schema fields or types did not match'
-          : 'Output was not valid JSON';
-
-    const rawText = await generateFn(retryHint);
-
-    try {
-      return parseAndValidateProposal(rawText);
-    } catch (err) {
-      lastError = err;
-      if (attempt === 1) {
-        throw new UpstreamLLMError(
-          'The AI returned an unexpected response format. Please try again.'
-        );
-      }
-    }
-  }
-
-  throw new UpstreamLLMError();
-}
-
-async function callGemini(
-  apiKey: string,
-  model: string,
-  maskedText: string,
-  requestedWorkType: WorkType | 'auto'
-): Promise<LLMProposal> {
-  const ai = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: 'v1beta' } });
-
-  return callWithRetry(async (retryHint) => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-
-    try {
-      const response = await ai.models.generateContent({
-        model,
-        contents: buildUserPrompt(maskedText, requestedWorkType, retryHint),
-        config: {
-          systemInstruction: SYSTEM_INSTRUCTION,
-          responseMimeType: 'application/json',
-          responseJsonSchema: PROPOSAL_JSON_SCHEMA,
-          temperature: 0.1,
-          abortSignal: controller.signal,
-        },
-      });
-
-      if (!response.text) {
-        throw new UpstreamLLMError('Empty response received from Gemini.');
-      }
-
-      return response.text;
-    } finally {
-      clearTimeout(timer);
-    }
-  });
-}
-
-interface OpenAIChatCompletionResponse {
-  choices?: Array<{
-    message?: {
-      content?: string | null;
-    };
-  }>;
-}
-
-async function callOpenAIFallback(
-  apiKey: string,
-  model: string,
-  maskedText: string,
-  requestedWorkType: WorkType | 'auto'
-): Promise<LLMProposal> {
-  const schemaSummary =
-    'JSON shape: { detectedWorkType: "website_app"|"design"|"content"|"general", confirmed: [{category,label,note,quoteText}], unclear: [{category,label,note,quoteText|null}], missing: [{category,label,note}], deliverables: string[], questions: [{priority:1|2|3,question,options?:string[]}] }';
-
-  return callWithRetry(async (retryHint) => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-
-    try {
-      const res = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-          model,
-          temperature: 0.1,
-          response_format: { type: 'json_object' },
-          messages: [
-            {
-              role: 'system',
-              content: `${SYSTEM_INSTRUCTION}\n${schemaSummary}`,
-            },
-            {
-              role: 'user',
-              content: buildUserPrompt(maskedText, requestedWorkType, retryHint),
-            },
-          ],
-        }),
-        signal: controller.signal,
-      });
-
-      if (!res.ok) {
-        throw new UpstreamLLMError(
-          'Fallback AI provider returned an error. Please try again.'
-        );
-      }
-
-      const data = (await res.json()) as OpenAIChatCompletionResponse;
-      const content = data.choices?.[0]?.message?.content;
-      if (!content) {
-        throw new UpstreamLLMError('Empty response received from fallback AI provider.');
-      }
-
-      return content;
-    } finally {
-      clearTimeout(timer);
-    }
-  });
+  ].join('\n');
 }
 
 export interface ProposeBriefResult {
@@ -337,98 +427,21 @@ export interface ProposeBriefResult {
 }
 
 /**
- * Calls the primary LLM (Gemini) with masked request text and returns a
- * Zod-validated structured proposal. Falls back to OpenAI-compatible fetch
- * if Gemini fails or times out and `OPENAI_API_KEY` is configured.
+ * Calls the shared structured LLM helper with masked request text and returns
+ * a Zod-validated draft brief proposal.
  */
 export async function proposeBrief(
   maskedText: string,
   requestedWorkType: WorkType | 'auto'
 ): Promise<ProposeBriefResult> {
-  const geminiKey = process.env.GEMINI_API_KEY?.trim();
-  const geminiModel = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
-  const openaiKey = process.env.OPENAI_API_KEY?.trim();
-  const openaiModel = process.env.OPENAI_MODEL?.trim() || DEFAULT_OPENAI_MODEL;
-
-  if (!geminiKey && !openaiKey) {
-    throw new MissingApiKeyError();
-  }
-
-function sanitizeErrorMessage(raw: string): string {
-  return raw
-    .replace(/AIza[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
-    .replace(/sk-[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
-    .replace(/Bearer\s+[0-9A-Za-z._-]+/gi, 'Bearer [REDACTED]')
-    .slice(0, 300);
-}
-
-function logUpstreamError(
-  provider: 'gemini' | 'openai',
-  model: string,
-  err: unknown
-): void {
-  const errObj =
-    typeof err === 'object' && err !== null
-      ? (err as { name?: unknown; status?: unknown; code?: unknown; message?: unknown })
-      : null;
-
-  const name = typeof errObj?.name === 'string' ? errObj.name : 'UnknownError';
-  const status =
-    typeof errObj?.status === 'number' || typeof errObj?.status === 'string'
-      ? errObj.status
-      : undefined;
-  const code =
-    typeof errObj?.code === 'number' || typeof errObj?.code === 'string'
-      ? errObj.code
-      : undefined;
-  const rawMessage =
-    typeof errObj?.message === 'string' ? errObj.message : String(err);
-
-  console.error('[BriefReady LLM Error]', {
-    provider,
-    model,
-    name,
-    status,
-    code,
-    message: sanitizeErrorMessage(rawMessage),
+  const { data, modelUsed } = await callStructuredGemini({
+    systemInstruction: SYSTEM_INSTRUCTION,
+    userPrompt: buildUserPrompt(maskedText, requestedWorkType),
+    responseJsonSchema: PROPOSAL_JSON_SCHEMA,
+    schema: LLMProposalSchema,
+    openAISchemaSummary: PROPOSAL_OPENAI_SCHEMA_SUMMARY,
+    temperature: 0.1,
   });
-}
 
-  let primaryFailed = false;
-
-  if (geminiKey) {
-    try {
-      const proposal = await callGemini(
-        geminiKey,
-        geminiModel,
-        maskedText,
-        requestedWorkType
-      );
-      return { proposal, modelUsed: geminiModel };
-    } catch (err) {
-      logUpstreamError('gemini', geminiModel, err);
-      primaryFailed = true;
-    }
-  }
-
-  if (openaiKey) {
-    try {
-      const proposal = await callOpenAIFallback(
-        openaiKey,
-        openaiModel,
-        maskedText,
-        requestedWorkType
-      );
-      return { proposal, modelUsed: openaiModel };
-    } catch (err) {
-      logUpstreamError('openai', openaiModel, err);
-      throw new UpstreamLLMError();
-    }
-  }
-
-  if (primaryFailed) {
-    throw new UpstreamLLMError();
-  }
-
-  throw new MissingApiKeyError();
+  return { proposal: data, modelUsed };
 }

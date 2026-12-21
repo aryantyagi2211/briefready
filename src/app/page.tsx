@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import {
   Download,
   FileJson,
@@ -14,15 +14,24 @@ import { BriefBuckets } from '@/components/BriefBuckets';
 import { DeliverablesAndExclusions } from '@/components/DeliverablesAndExclusions';
 import { IntakePanel } from '@/components/IntakePanel';
 import { QuestionsAndExportBar } from '@/components/QuestionsAndExportBar';
+import { MergeReplyPanel } from '@/components/MergeReplyPanel';
+import { ReadinessBar } from '@/components/ReadinessBar';
+import { ScopeGuardPanel } from '@/components/ScopeGuardPanel';
 import { SourceRequestPanel } from '@/components/SourceRequestPanel';
+import { WorkspaceTabs, type WorkspaceTab } from '@/components/WorkspaceTabs';
 import { useBriefWorkspace } from '@/hooks/useBriefWorkspace';
 
 export default function HomePage() {
   const workspace = useBriefWorkspace();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>('review');
+  const resetWorkspace = () => {
+    workspace.resetWorkspace();
+    setActiveTab('review');
+  };
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div className="paper-canvas flex min-h-screen flex-col text-[#1e1914]">
       {/* Hidden JSON import input shared by intake header */}
       <input
         ref={fileInputRef}
@@ -39,25 +48,28 @@ export default function HomePage() {
       />
 
       {!workspace.brief ? (
-        <header className="border-b border-slate-200 bg-white/90 backdrop-blur">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white shadow-xs">
-                <ShieldCheck className="h-4 w-4" />
-              </div>
-              <h1 className="text-lg font-bold tracking-tight text-slate-900">
+        <header className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-5 sm:px-6">
+          <div className="paper-sheet-shadow-sm -rotate-1">
+            <div className="paper-strip inline-flex items-center gap-2 bg-[#fbf8f1] px-4 py-2">
+              <ShieldCheck className="h-5 w-5 text-[#ff6b1a]" />
+              <h1 className="font-[family-name:var(--font-display)] text-2xl tracking-tight text-[#1e1914]">
                 BriefReady
               </h1>
-              <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-                Quote-Verified • Zero Login
-              </span>
             </div>
+          </div>
 
+          <div className="flex items-center gap-3">
+            <span className="paper-sheet-shadow-sm rotate-1">
+              <span className="paper-strip inline-flex items-center gap-1.5 bg-emerald-100 px-3 py-1.5 text-xs font-semibold text-emerald-900">
+                <ShieldCheck className="h-4 w-4" />
+                Zero Login
+              </span>
+            </span>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={workspace.isLoading}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50"
+              className="paper-sheet-shadow-sm paper-strip inline-flex items-center gap-1.5 bg-[#fbf8f1] px-3 py-2 text-xs font-medium text-[#1e1914] transition hover:bg-white disabled:opacity-50"
             >
               <Upload className="h-3.5 w-3.5" />
               Import JSON
@@ -65,16 +77,15 @@ export default function HomePage() {
           </div>
         </header>
       ) : (
-        <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-6">
+        <header className="sticky top-0 z-20 mx-auto w-full max-w-7xl px-4 py-3 sm:px-6">
+          <div className="paper-sheet-shadow-sm">
+          <div className="paper-sheet flex flex-wrap items-center justify-between gap-2.5 px-4 py-3">
             <div className="flex flex-wrap items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white shadow-xs">
-                <ShieldCheck className="h-4 w-4" />
-              </div>
-              <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+              <ShieldCheck className="h-5 w-5 text-[#ff6b1a]" />
+              <h1 className="font-[family-name:var(--font-display)] text-2xl text-[#1e1914]">
                 BriefReady
               </h1>
-              <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-xs font-medium text-slate-700">
+              <span className="rounded-full bg-[#f3ece0] px-2.5 py-1 font-mono text-xs font-medium text-[#574e42]">
                 {workspace.brief.workType.replace('_', ' / ')}
               </span>
             </div>
@@ -82,16 +93,16 @@ export default function HomePage() {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={workspace.resetWorkspace}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                onClick={resetWorkspace}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#d6cbb8] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1e1914] transition hover:bg-[#f3ece0]"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                New Request
+                New
               </button>
               <button
                 type="button"
                 onClick={workspace.exportJson}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#d6cbb8] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1e1914] transition hover:bg-[#f3ece0]"
               >
                 <FileJson className="h-3.5 w-3.5" />
                 Export .json
@@ -99,7 +110,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={workspace.downloadMarkdown}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#d6cbb8] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1e1914] transition hover:bg-[#f3ece0]"
               >
                 <Download className="h-3.5 w-3.5" />
                 Download .md
@@ -108,7 +119,7 @@ export default function HomePage() {
                 type="button"
                 disabled={workspace.isCreatingLink}
                 onClick={workspace.createClientLink}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-50"
+                className="paper-btn-orange paper-strip inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
               >
                 {workspace.isCreatingLink ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -119,10 +130,11 @@ export default function HomePage() {
               </button>
             </div>
           </div>
+          </div>
         </header>
       )}
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-7 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
         {!workspace.brief ? (
           <IntakePanel
             requestText={workspace.requestText}
@@ -135,56 +147,91 @@ export default function HomePage() {
             onLoadSample={workspace.loadSample}
           />
         ) : (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_3fr] lg:items-start">
-            <div>
-              <SourceRequestPanel
-                brief={workspace.brief}
-                activeQuote={workspace.activeQuote}
-                onClearActiveQuote={() => workspace.setActiveQuote(null)}
-              />
-            </div>
-
-            <div className="space-y-5">
-              <BriefBuckets
-                brief={workspace.brief}
-                onUpdateItem={workspace.updateItem}
-                onMoveItem={workspace.moveItem}
-                onAddItem={workspace.addItem}
-                onDeleteItem={workspace.deleteItem}
-                onSelectQuote={workspace.setActiveQuote}
-              />
-
-              <DeliverablesAndExclusions
-                brief={workspace.brief}
-                onToggleDeliverable={workspace.toggleDeliverable}
-                onUpdateDeliverable={workspace.updateDeliverable}
-                onAddDeliverable={workspace.addDeliverable}
-                onDeleteDeliverable={workspace.deleteDeliverable}
-                onUpdateExclusion={workspace.updateExclusion}
-                onAddExclusion={workspace.addExclusion}
-                onDeleteExclusion={workspace.deleteExclusion}
-              />
-
-              <QuestionsAndExportBar
-                brief={workspace.brief}
-                onUpdateQuestion={workspace.updateQuestion}
-                onAddQuestion={workspace.addQuestion}
-                onDeleteQuestion={workspace.deleteQuestion}
-                onDownloadMarkdown={workspace.downloadMarkdown}
-                onExportJson={workspace.exportJson}
-                onNewRequest={workspace.resetWorkspace}
-                onCreateClientLink={workspace.createClientLink}
-                isCreatingLink={workspace.isCreatingLink}
-                sessionLinks={workspace.sessionLinks}
-                linkError={workspace.linkError}
-              />
-            </div>
+          <div className="space-y-4">
+            <ReadinessBar brief={workspace.brief} />
+            <WorkspaceTabs value={activeTab} onChange={setActiveTab} />
+            {activeTab === 'review' && (
+              <div
+                role="tabpanel"
+                id="workspace-panel-review"
+                aria-labelledby="workspace-tab-review"
+                className="grid grid-cols-1 items-start gap-6 pt-3 lg:grid-cols-12"
+              >
+                <div className="lg:col-span-5">
+                  <SourceRequestPanel
+                    brief={workspace.brief}
+                    activeQuote={workspace.activeQuote}
+                    onClearActiveQuote={() => workspace.setActiveQuote(null)}
+                  />
+                </div>
+                <div className="space-y-5 lg:col-span-7">
+                  <BriefBuckets
+                    brief={workspace.brief}
+                    onUpdateItem={workspace.updateItem}
+                    onMoveItem={workspace.moveItem}
+                    onAddItem={workspace.addItem}
+                    onDeleteItem={workspace.deleteItem}
+                    onSelectQuote={workspace.setActiveQuote}
+                  />
+                  <DeliverablesAndExclusions
+                    brief={workspace.brief}
+                    onToggleDeliverable={workspace.toggleDeliverable}
+                    onUpdateDeliverable={workspace.updateDeliverable}
+                    onAddDeliverable={workspace.addDeliverable}
+                    onDeleteDeliverable={workspace.deleteDeliverable}
+                    onUpdateExclusion={workspace.updateExclusion}
+                    onAddExclusion={workspace.addExclusion}
+                    onDeleteExclusion={workspace.deleteExclusion}
+                  />
+                  <QuestionsAndExportBar
+                    brief={workspace.brief}
+                    onUpdateQuestion={workspace.updateQuestion}
+                    onAddQuestion={workspace.addQuestion}
+                    onDeleteQuestion={workspace.deleteQuestion}
+                    onDownloadMarkdown={workspace.downloadMarkdown}
+                    onExportJson={workspace.exportJson}
+                    onNewRequest={resetWorkspace}
+                    onCreateClientLink={workspace.createClientLink}
+                    isCreatingLink={workspace.isCreatingLink}
+                    sessionLinks={workspace.sessionLinks}
+                    linkError={workspace.linkError}
+                  />
+                </div>
+              </div>
+            )}
+            {activeTab === 'reply' && (
+              <div
+                role="tabpanel"
+                id="workspace-panel-reply"
+                aria-labelledby="workspace-tab-reply"
+                className="pt-3"
+              >
+                <MergeReplyPanel
+                  brief={workspace.brief}
+                  onBriefChange={(brief) => {
+                    workspace.setBrief(brief);
+                    workspace.setActiveQuote(null);
+                  }}
+                  onJumpToReview={() => setActiveTab('review')}
+                />
+              </div>
+            )}
+            {activeTab === 'scope' && (
+              <div
+                role="tabpanel"
+                id="workspace-panel-scope"
+                aria-labelledby="workspace-tab-scope"
+                className="pt-3"
+              >
+                <ScopeGuardPanel brief={workspace.brief} />
+              </div>
+            )}
           </div>
         )}
       </main>
 
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-4 text-center text-xs text-slate-500 sm:px-6">
+      <footer className="mx-auto w-full max-w-7xl px-4 py-4 text-center text-xs text-[#574e42] sm:px-6">
+        <div>
           BriefReady creates a working project record, not a legal contract. Every
           unknown is marked &lsquo;To be confirmed&rsquo;.
         </div>

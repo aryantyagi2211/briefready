@@ -47,7 +47,7 @@ export function DeliverablesAndExclusions({
       {/* Deliverables Checklist */}
       <section
         aria-label="Deliverables Checklist"
-        className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+        className="paper-sheet p-5"
       >
         <div className="mb-3.5 flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
@@ -124,7 +124,7 @@ export function DeliverablesAndExclusions({
       {/* Not Included (Out of Scope) */}
       <section
         aria-label="Not Included"
-        className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+        className="paper-sheet bg-[#f3ece0] p-5"
       >
         <div className="mb-3.5 flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">

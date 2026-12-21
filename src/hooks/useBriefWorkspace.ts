@@ -475,6 +475,7 @@ export function useBriefWorkspace() {
     workType,
     setWorkType,
     brief,
+    setBrief,
     isLoading,
     error,
     setError,

@@ -149,19 +149,34 @@ export function BriefBuckets({
         const items = brief[bucket.status];
         const BucketIcon = bucket.Icon;
 
+        const backingClass =
+          bucket.status === 'confirmed'
+            ? 'bg-[#7be06b]'
+            : bucket.status === 'unclear'
+              ? 'bg-[#fbbf24]'
+              : 'bg-[#fb7185]';
+        const tabClass =
+          bucket.status === 'confirmed'
+            ? 'paper-tab-green'
+            : bucket.status === 'unclear'
+              ? 'paper-tab-amber'
+              : 'paper-tab-rose';
+
         return (
+          <div key={bucket.status} className="relative paper-sheet-shadow">
+          <div aria-hidden="true" className={`paper-sheet absolute inset-0 translate-x-2 translate-y-2 ${backingClass}`} />
+          <span aria-hidden="true" className="paper-tape absolute -top-2 left-6 z-10 h-3.5 w-12 -rotate-3" />
           <section
-            key={bucket.status}
             aria-label={bucket.title}
-            className={`rounded-xl border border-l-4 border-slate-200 ${bucket.accentBorder} bg-white p-5 shadow-sm`}
+            className="relative paper-sheet p-5"
           >
             <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-                  <BucketIcon className={`h-4 w-4 ${bucket.iconClass}`} />
+                <h2 className={`${tabClass} flex items-center gap-2`}>
+                  <BucketIcon className="h-4 w-4" />
                   {bucket.title}
                   <span
-                    className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-xs font-semibold ${bucket.badgeClass}`}
+                    className="rounded-full bg-white/70 px-2 py-0.5 font-mono text-xs font-semibold"
                   >
                     {items.length}
                   </span>
@@ -268,7 +283,8 @@ export function BriefBuckets({
 
                       {item.quote && (
                         <div className="mt-2.5">
-                          {item.quote.verified &&
+                          {                          item.quote.verified &&
+                          item.source !== 'client_answer' &&
                           item.quote.startIndex >= 0 &&
                           item.quote.endIndex > item.quote.startIndex ? (
                             <button
@@ -290,12 +306,28 @@ export function BriefBuckets({
                               </span>
                             </button>
                           ) : (
-                            <div className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 font-mono text-xs text-rose-800">
+                            <div
+                              className={`inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-mono text-xs ${
+                                item.quote.verified
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                                  : 'border-rose-200 bg-rose-50 text-rose-800'
+                              }`}
+                            >
                               <Quote className="h-3.5 w-3.5 shrink-0" />
                               <span className="truncate">&ldquo;{item.quote.text}&rdquo;</span>
-                              <span className="inline-flex shrink-0 items-center gap-1 rounded bg-rose-100 px-1.5 py-0.5 font-sans text-xs font-semibold text-rose-700">
-                                <XCircle className="h-3 w-3" />
-                                Unverified
+                              <span
+                                className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-sans text-xs font-semibold ${
+                                  item.quote.verified
+                                    ? 'bg-emerald-100 text-emerald-700'
+                                    : 'bg-rose-100 text-rose-700'
+                                }`}
+                              >
+                                {item.quote.verified ? (
+                                  <CheckCircle2 className="h-3 w-3" />
+                                ) : (
+                                  <XCircle className="h-3 w-3" />
+                                )}
+                                {item.quote.verified ? 'Verified reply quote' : 'Unverified'}
                               </span>
                             </div>
                           )}
@@ -309,6 +341,7 @@ export function BriefBuckets({
 
             <AddBucketItemForm status={bucket.status} onAddItem={onAddItem} />
           </section>
+          </div>
         );
       })}
     </div>

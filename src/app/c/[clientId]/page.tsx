@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
   HelpCircle,
   Loader2,
   Save,
@@ -30,6 +31,7 @@ function ClientAnswerPageInner() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [showConfirmed, setShowConfirmed] = useState(false);
 
   useEffect(() => {
     if (!clientId) return;
@@ -151,63 +153,62 @@ function ClientAnswerPageInner() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-2xl px-4 py-4">
+    <div className="paper-canvas flex min-h-screen flex-col text-[#1e1914]">
+      <header className="mx-auto w-full max-w-lg px-4 pt-4">
+        <div className="paper-sheet-shadow-sm">
+        <div className="paper-sheet p-4">
           <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-white">
+            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#ff6b1a] text-white">
               <ShieldCheck className="h-4 w-4" />
             </div>
-            <span className="text-sm font-bold tracking-tight text-slate-900">
+            <span className="font-[family-name:var(--font-display)] text-2xl text-[#1e1914]">
               BriefReady
             </span>
           </div>
-          <h1 className="mt-2.5 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+          <h1 className="mt-2.5 font-[family-name:var(--font-display)] text-3xl leading-tight text-[#1e1914] sm:text-4xl">
             Review &amp; confirm project details
           </h1>
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="mt-1 text-xs text-[#574e42]">
             Working record, not a legal contract.
           </p>
 
           {session && sortedQuestions.length > 0 && (
             <div className="mt-3.5">
-              <div className="mb-1 flex items-center justify-between text-xs font-medium text-slate-600">
+              <div className="mb-1 flex items-center justify-between text-xs font-medium text-[#574e42]">
                 <span>
-                  <span className="font-mono font-semibold text-slate-900">
+                  <span className="font-mono font-semibold text-[#1e1914]">
                     {answeredCount}
                   </span>{' '}
                   of{' '}
-                  <span className="font-mono font-semibold text-slate-900">
+                  <span className="font-mono font-semibold text-[#1e1914]">
                     {sortedQuestions.length}
                   </span>{' '}
                   answered
                 </span>
-                <span className="font-mono text-slate-500">{progressPct}%</span>
+                <span className="font-mono text-[#574e42]">{progressPct}%</span>
               </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-[#f3ece0] p-0.5">
                 <div
-                  className="h-full rounded-full bg-blue-600 transition-all duration-300"
+                  className="h-full rounded-full bg-[#7be06b] transition-all duration-300"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
             </div>
           )}
         </div>
+        </div>
       </header>
 
-      <main className="mx-auto w-full max-w-2xl flex-1 space-y-5 px-4 py-6 pb-28">
+      <main className="mx-auto w-full max-w-lg flex-1 space-y-4 px-4 py-5 pb-28">
         {isLoading && (
-          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 shadow-sm">
+          <div className="paper-sheet flex items-center gap-2 p-6 text-sm text-[#574e42]">
             <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
             Loading project brief...
           </div>
         )}
 
         {!isLoading && error && !session && (
-          <div
-            role="alert"
-            className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
-          >
+          <div role="alert" className="flex items-start gap-2.5 rounded-md bg-rose-100 p-4 text-sm text-rose-900">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -217,13 +218,13 @@ function ClientAnswerPageInner() {
           <>
             {/* Confirmation banner */}
             {session.clientConfirmedAt && (
-              <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 shadow-sm">
+              <div className="paper-strip flex items-start gap-3 bg-emerald-100 p-4 text-sm text-emerald-950 paper-sheet-shadow-sm">
                 <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
                 <div>
                   <p className="font-semibold text-emerald-800">
                     Project details confirmed — thank you!
                   </p>
-                  <p className="mt-0.5 font-mono text-xs text-emerald-700">
+                  <p className="mt-0.5 font-mono text-xs text-emerald-900">
                     Confirmed on{' '}
                     {new Date(session.clientConfirmedAt).toLocaleString()}
                   </p>
@@ -235,7 +236,7 @@ function ClientAnswerPageInner() {
             {error && (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
+                className="flex items-start gap-2 rounded-md bg-rose-100 px-3.5 py-2.5 text-sm text-rose-900"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{error}</span>
@@ -244,37 +245,38 @@ function ClientAnswerPageInner() {
             {statusMessage && !session.clientConfirmedAt && (
               <div
                 role="status"
-                className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm font-medium text-emerald-700"
+                className="paper-strip bg-emerald-100 px-3.5 py-2.5 text-sm font-medium text-emerald-900"
               >
                 {statusMessage}
               </div>
             )}
 
             {/* Read-only Already Confirmed card */}
-            <section
-              aria-label="Already confirmed items"
-              className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-5 shadow-sm"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="flex items-center gap-2 text-base font-semibold text-emerald-900">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                  Already Confirmed
-                </h2>
-                <span className="rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-700">
-                  {session.brief.confirmed.length}
+            <section aria-label="Already confirmed items" className="relative paper-sheet-shadow-sm">
+              <span aria-hidden="true" className="paper-tape absolute -top-1.5 right-6 z-10 h-3 w-10 rotate-2" />
+              <button
+                type="button"
+                aria-expanded={showConfirmed}
+                onClick={() => setShowConfirmed((visible) => !visible)}
+                className="paper-strip flex w-full items-center justify-between gap-2 bg-emerald-100 px-4 py-3 text-left text-xs font-semibold text-emerald-900"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4" />
+                  {session.brief.confirmed.length} already confirmed
                 </span>
-              </div>
+                <ChevronDown className={`h-4 w-4 transition-transform ${showConfirmed ? 'rotate-180' : ''}`} />
+              </button>
 
-              {session.brief.confirmed.length === 0 ? (
-                <p className="mt-2.5 text-xs text-emerald-800/80">
+              {showConfirmed && (session.brief.confirmed.length === 0 ? (
+                <p className="paper-sheet mt-2 p-4 text-xs text-emerald-900">
                   No items confirmed yet.
                 </p>
               ) : (
-                <ul className="mt-3 space-y-2">
+                <ul className="paper-sheet mt-2 space-y-2 p-4">
                   {session.brief.confirmed.map((item) => (
                     <li
                       key={item.id}
-                      className="rounded-lg border border-emerald-200 bg-white px-3.5 py-2.5 text-sm"
+                      className="rounded-md bg-white px-3.5 py-2.5 text-sm"
                     >
                       <p className="font-medium text-slate-900">{item.label}</p>
                       {item.clientAnswer ? (
@@ -291,29 +293,29 @@ function ClientAnswerPageInner() {
                     </li>
                   ))}
                 </ul>
-              )}
+              ))}
             </section>
 
             {/* Open questions */}
             <section
               aria-label="Questions to answer"
-              className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+              className="paper-sheet paper-sheet-shadow p-4 sm:p-5"
             >
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-base font-semibold text-slate-900">
+                <h2 className="font-[family-name:var(--font-display)] text-2xl text-[#1e1914]">
                   Quick Questions
                 </h2>
-                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-xs font-semibold text-slate-700">
+                <span className="rounded-full bg-[#f3ece0] px-2.5 py-0.5 font-mono text-xs font-semibold text-[#574e42]">
                   {sortedQuestions.length}
                 </span>
               </div>
-              <p className="mt-1 text-xs text-slate-600">
+              <p className="mt-1 text-xs text-[#574e42]">
                 Tap an option, type a short reply, or choose{' '}
-                <span className="font-medium text-slate-800">&ldquo;Not sure yet&rdquo;</span>.
+                <span className="font-medium text-[#1e1914]">&ldquo;Not sure yet&rdquo;</span>.
               </p>
 
               {sortedQuestions.length === 0 ? (
-                <p className="mt-3 rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3.5 py-3 text-xs text-slate-500">
+                <p className="mt-3 rounded-md bg-[#f3ece0] px-3.5 py-3 text-xs text-[#574e42]">
                   No open questions remaining. You can confirm the project details
                   below.
                 </p>
@@ -324,12 +326,12 @@ function ClientAnswerPageInner() {
                     return (
                       <div
                         key={q.id}
-                        className="rounded-lg border border-slate-200 bg-slate-50/50 p-4"
+                        className="rounded-md bg-[#f3ece0] p-4"
                       >
                         <div className="mb-2.5 flex items-start justify-between gap-2">
                           <label
                             htmlFor={`q-input-${q.id}`}
-                            className="text-sm font-medium leading-snug text-slate-900"
+                            className="text-sm font-medium leading-snug text-[#1e1914]"
                           >
                             <span className="font-mono text-slate-500">
                               {idx + 1}.
@@ -360,11 +362,14 @@ function ClientAnswerPageInner() {
                                   }
                                   className={`min-h-9 rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
                                     selected
-                                      ? 'border-blue-600 bg-blue-600 text-white shadow-xs'
-                                      : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50'
+                                      ? 'border-[#ff6b1a] bg-[#ff6b1a] text-[#1a120b] shadow-xs'
+                                      : 'border-[#d6cbb8] bg-white text-[#1e1914] hover:bg-[#fbf8f1]'
                                   }`}
                                 >
-                                  {opt}
+                                  <span className="inline-flex items-center gap-1.5">
+                                    {selected && <CheckCircle2 className="h-4 w-4" />}
+                                    {opt}
+                                  </span>
                                 </button>
                               );
                             })}
@@ -387,7 +392,7 @@ function ClientAnswerPageInner() {
                                 ? 'Optional note about what needs checking...'
                                 : 'Type your answer...'
                             }
-                            className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                            className="flex-1 rounded-md border border-[#d6cbb8] bg-white px-3 py-2 text-sm text-[#1e1914] placeholder:text-[#756b5e] focus:border-[#8c7f6a] focus:outline-none focus:ring-2 focus:ring-[#ff6b1a]/20"
                           />
                           <button
                             type="button"
@@ -399,8 +404,8 @@ function ClientAnswerPageInner() {
                             aria-pressed={draft.isNotSure}
                             className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-medium transition ${
                               draft.isNotSure
-                                ? 'border-amber-300 bg-amber-50 text-amber-800'
-                                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                                ? 'border-amber-300 bg-amber-100 text-amber-950'
+                                : 'border-[#d6cbb8] bg-white text-[#1e1914] hover:bg-[#fbf8f1]'
                             }`}
                           >
                             <HelpCircle className="h-3.5 w-3.5" />
@@ -419,13 +424,13 @@ function ClientAnswerPageInner() {
 
       {/* Sticky bottom action bar */}
       {session && (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur">
-          <div className="mx-auto flex max-w-2xl flex-col gap-2 px-4 py-3 sm:flex-row">
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[#d6cbb8] bg-[#fbf8f1]/95 px-4 py-2 backdrop-blur shadow-[0_-6px_16px_rgba(30,25,20,0.09)]">
+          <div className="mx-auto flex max-w-lg flex-col gap-2 sm:flex-row">
             <button
               type="button"
               disabled={isSubmitting}
               onClick={() => handleSubmit(false)}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 transition hover:bg-slate-50 disabled:opacity-50"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md border border-[#8c7f6a] bg-white px-4 py-2.5 text-sm font-medium text-[#1e1914] transition hover:bg-[#f3ece0] disabled:opacity-50"
             >
               {isSubmitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -438,7 +443,7 @@ function ClientAnswerPageInner() {
               type="button"
               disabled={isSubmitting}
               onClick={() => handleSubmit(true)}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-50"
+              className="paper-btn-orange paper-strip inline-flex min-h-11 flex-1 items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold disabled:opacity-50"
             >
               {isSubmitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -451,7 +456,7 @@ function ClientAnswerPageInner() {
         </div>
       )}
 
-      <footer className="border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500">
+      <footer className="py-4 text-center text-xs text-[#574e42]">
         BriefReady creates a working project record, not a legal contract.
       </footer>
     </div>

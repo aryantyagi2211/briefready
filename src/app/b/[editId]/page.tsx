@@ -19,10 +19,15 @@ import {
 } from 'lucide-react';
 import { BriefBuckets } from '@/components/BriefBuckets';
 import { DeliverablesAndExclusions } from '@/components/DeliverablesAndExclusions';
+import { MergeReplyPanel } from '@/components/MergeReplyPanel';
 import { QuestionsAndExportBar } from '@/components/QuestionsAndExportBar';
+import { ReadinessBar } from '@/components/ReadinessBar';
+import { ScopeGuardPanel } from '@/components/ScopeGuardPanel';
 import { SourceRequestPanel } from '@/components/SourceRequestPanel';
+import { WorkspaceTabs, type WorkspaceTab } from '@/components/WorkspaceTabs';
 import type { ActiveQuote } from '@/hooks/useBriefWorkspace';
 import { buildMarkdownBrief } from '@/lib/formatter';
+import { computeReadiness } from '@/lib/readiness';
 import type { BriefItem, ClientQuestion, ItemStatus } from '@/lib/schema';
 import { StoredSessionSchema, type StoredSession } from '@/lib/sessionSchema';
 
@@ -59,6 +64,7 @@ function SavedBriefPageInner() {
   const [error, setError] = useState<string | null>(null);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState<'client' | 'edit' | null>(null);
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>('review');
 
   useEffect(() => {
     if (!editId) return;
@@ -199,13 +205,14 @@ function SavedBriefPageInner() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+    <div className="paper-canvas flex min-h-screen flex-col text-[#1e1914]">
+      <header className="sticky top-0 z-20 mx-auto w-full max-w-7xl px-4 py-3.5 sm:px-6 print:hidden">
+        <div className="paper-sheet-shadow-sm">
+        <div className="paper-sheet flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white shadow-xs transition hover:bg-blue-700"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-[#ff6b1a] text-white transition hover:bg-[#f05e0e]"
               aria-label="Back to BriefReady"
             >
               <ShieldCheck className="h-4 w-4" />
@@ -213,11 +220,11 @@ function SavedBriefPageInner() {
             <div>
               <Link
                 href="/"
-                className="text-xs font-medium text-slate-500 hover:text-slate-800"
+                className="text-xs font-medium text-[#574e42] hover:text-[#1e1914]"
               >
                 ← BriefReady
               </Link>
-              <h1 className="text-lg font-bold tracking-tight text-slate-900">
+              <h1 className="font-[family-name:var(--font-display)] text-2xl text-[#1e1914]">
                 Agreed Brief
               </h1>
             </div>
@@ -226,13 +233,13 @@ function SavedBriefPageInner() {
           {session && (
             <div className="flex flex-wrap items-center gap-2">
               {session.clientConfirmedAt ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                <span className="paper-strip inline-flex items-center gap-1.5 bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   Confirmed by client •{' '}
                   {new Date(session.clientConfirmedAt).toLocaleDateString()}
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+                <span className="paper-strip inline-flex items-center gap-1.5 bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-950">
                   <Clock className="h-3.5 w-3.5" />
                   Waiting for client
                 </span>
@@ -240,11 +247,12 @@ function SavedBriefPageInner() {
             </div>
           )}
         </div>
+        </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-5 px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-5 px-4 py-6 sm:px-6 print:hidden">
         {isLoading && (
-          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 shadow-sm">
+          <div className="paper-sheet flex items-center gap-2 p-6 text-sm text-[#574e42]">
             <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
             Loading saved brief...
           </div>
@@ -253,7 +261,7 @@ function SavedBriefPageInner() {
         {!isLoading && error && !session && (
           <div
             role="alert"
-            className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
+            className="flex items-start gap-2.5 rounded-md bg-rose-100 p-4 text-sm text-rose-900"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
@@ -265,9 +273,11 @@ function SavedBriefPageInner() {
             {/* Prominent blue-50 Share & Edit Links card */}
             <section
               aria-label="Share and edit links"
-              className="rounded-xl border border-blue-200 bg-blue-50 p-5 shadow-sm"
+              className="relative paper-sheet-shadow"
             >
-              <h2 className="mb-3 text-sm font-semibold text-blue-950">
+              <span aria-hidden="true" className="paper-tape absolute -top-2 left-8 z-10 h-4 w-20 -rotate-2" />
+              <div className="paper-sheet space-y-3 bg-[#f3ece0] p-5">
+              <h2 className="font-[family-name:var(--font-display)] text-2xl text-[#1e1914]">
                 Share &amp; Edit Links
               </h2>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -340,15 +350,25 @@ function SavedBriefPageInner() {
                   </div>
                 </div>
               </div>
-              <p className="mt-3 font-mono text-xs text-slate-600">
+              <p className="font-mono text-xs text-[#574e42]">
                 Last updated: {new Date(session.updatedAt).toLocaleString()} ·
                 Expires: {new Date(session.expiresAt).toLocaleDateString()}
               </p>
+              </div>
             </section>
 
+            <ReadinessBar brief={session.brief} />
+            <WorkspaceTabs value={activeTab} onChange={setActiveTab} />
+
             {/* Full editable brief workspace (40/60 split on desktop) */}
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_3fr] lg:items-start">
-              <div>
+            {activeTab === 'review' && (
+            <div
+              role="tabpanel"
+              id="workspace-panel-review"
+              aria-labelledby="workspace-tab-review"
+              className="grid grid-cols-1 items-start gap-6 pt-3 lg:grid-cols-12"
+            >
+              <div className="lg:col-span-5">
                 <SourceRequestPanel
                   brief={session.brief}
                   activeQuote={activeQuote}
@@ -356,7 +376,7 @@ function SavedBriefPageInner() {
                 />
               </div>
 
-              <div className="space-y-5">
+              <div className="space-y-5 lg:col-span-7">
                 <BriefBuckets
                   brief={session.brief}
                   onUpdateItem={(
@@ -539,18 +559,44 @@ function SavedBriefPageInner() {
                 />
               </div>
             </div>
+            )}
+            {activeTab === 'reply' && (
+              <div
+                role="tabpanel"
+                id="workspace-panel-reply"
+                aria-labelledby="workspace-tab-reply"
+                className="pt-3"
+              >
+                <MergeReplyPanel
+                  brief={session.brief}
+                  onBriefChange={(brief) => updateBrief(() => brief)}
+                  onJumpToReview={() => setActiveTab('review')}
+                  savedBrief
+                />
+              </div>
+            )}
+            {activeTab === 'scope' && (
+              <div
+                role="tabpanel"
+                id="workspace-panel-scope"
+                aria-labelledby="workspace-tab-scope"
+                className="pt-3"
+              >
+                <ScopeGuardPanel brief={session.brief} />
+              </div>
+            )}
 
             {/* Bottom utility bar */}
             <section
               aria-label="Brief actions"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+              className="paper-sheet flex flex-wrap items-center justify-between gap-3 p-4"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   disabled={isSaving}
                   onClick={handleSave}
-                  className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-50"
+                  className="paper-btn-orange paper-strip inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold disabled:opacity-50"
                 >
                   {isSaving ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -558,6 +604,14 @@ function SavedBriefPageInner() {
                     <Save className="h-4 w-4" />
                   )}
                   Save Changes
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#8c7f6a] bg-white px-3.5 py-2 text-xs font-semibold text-[#1e1914] transition hover:bg-[#f3ece0]"
+                >
+                  <Download className="h-4 w-4" />
+                  Save as PDF
                 </button>
                 <button
                   type="button"
@@ -622,7 +676,81 @@ function SavedBriefPageInner() {
         )}
       </main>
 
-      <footer className="border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500">
+      {session && (
+        <article className="print-document mx-auto hidden w-full max-w-4xl bg-white p-10 text-black print:block">
+          <header className="border-b border-gray-300 pb-5">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h1 className="text-3xl font-bold">Agreed Brief</h1>
+                <p className="mt-2 text-sm">Work type: {session.brief.workType.replace('_', ' / ')}</p>
+              </div>
+              <span className="text-sm font-semibold">
+                {session.clientConfirmedAt
+                  ? `Confirmed by client • ${new Date(session.clientConfirmedAt).toLocaleDateString()}`
+                  : 'Waiting for client'}
+              </span>
+            </div>
+            <p className="mt-2 text-sm">
+              {computeReadiness(session.brief).score}% ready · {computeReadiness(session.brief).summary}
+            </p>
+          </header>
+          <section className="mt-6">
+            <h2 className="text-xl font-semibold">Confirmed requirements</h2>
+            <ul className="mt-2 space-y-3">
+              {session.brief.confirmed.map((item) => (
+                <li key={item.id} className="border-b border-gray-200 pb-2 text-sm">
+                  <p>{item.label}</p>
+                  {item.quote && (
+                    <p className="mt-1 text-xs italic">
+                      {item.quote.verified ? 'Verified quote: ' : 'Unverified quote: '}
+                      “{item.quote.text}”
+                    </p>
+                  )}
+                  {item.clientAnswer && (
+                    <p className="mt-1 text-xs">Client answer: {item.clientAnswer}</p>
+                  )}
+                </li>
+              ))}
+              {session.brief.confirmed.length === 0 && <li className="text-sm">None confirmed.</li>}
+            </ul>
+          </section>
+          <section className="mt-6">
+            <h2 className="text-xl font-semibold">Unclear</h2>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+              {session.brief.unclear.map((item) => <li key={item.id}>{item.label} — {item.note}</li>)}
+              {session.brief.unclear.length === 0 && <li>None</li>}
+            </ul>
+          </section>
+          <section className="mt-6">
+            <h2 className="text-xl font-semibold">Missing / To be confirmed</h2>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+              {session.brief.missing.map((item) => <li key={item.id}>{item.label} — {item.note}</li>)}
+              {session.brief.missing.length === 0 && <li>None</li>}
+            </ul>
+          </section>
+          <div className="mt-6 grid grid-cols-2 gap-6">
+            <section>
+              <h2 className="text-xl font-semibold">Deliverables</h2>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+                {session.brief.deliverables.map((item) => <li key={item.id}>{item.text}</li>)}
+                {session.brief.deliverables.length === 0 && <li>None listed</li>}
+              </ul>
+            </section>
+            <section>
+              <h2 className="text-xl font-semibold">Not included</h2>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+                {session.brief.notIncluded.map((item) => <li key={item.id}>{item.text}</li>)}
+                {session.brief.notIncluded.length === 0 && <li>None listed</li>}
+              </ul>
+            </section>
+          </div>
+          <footer className="mt-8 border-t border-gray-300 pt-3 text-xs">
+            BriefReady creates a working project record, not a legal contract. Every unknown is marked “To be confirmed”.
+          </footer>
+        </article>
+      )}
+
+      <footer className="py-4 text-center text-xs text-[#574e42] print:hidden">
         BriefReady creates a working project record, not a legal contract. Every
         unknown is marked &lsquo;To be confirmed&rsquo;.
       </footer>

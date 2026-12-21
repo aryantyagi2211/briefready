@@ -19,10 +19,11 @@ BriefReady closes all three in under a minute — without requiring logins or ac
 ## Zero-Login Live Workflow
 
 1. **Paste a vague EN/Hinglish request** (or click a built-in sample) and submit to `POST /api/analyze`.
-2. **Review the code-verified brief:** Items are sorted into **Confirmed**, **Unclear**, and **Missing** (`"To be confirmed"`), with exact quote verification, EN/Hinglish vague-term highlighting, a Deliverables Checklist, a default Not Included list, and prioritised client questions.
-3. **Edit, copy, and export:** Edit any field inline, move items between buckets, click any verified quote chip to highlight the exact source span, copy ready-to-send **WhatsApp questions** or full **Markdown**, and export/import `.md` or `.json`.
-4. **Share a No-Login Client Answer Link (`/c/[clientId]`):** Clients tap preset options, type short replies, or pick **`Not sure yet`**, then click **`Confirm project details`**.
-5. **Track the Saved / Agreed Brief (`/b/[editId]`):** Dual-link view showing live confirmation status, source tags (`Original request`, `Client answer`, `Freelancer edit`, `Checklist rule`), timestamps, edits, and one-click **`Delete Saved Data`**.
+2. **Review the code-verified brief:** Items are sorted into **Confirmed**, **Unclear**, and **Missing** (`"To be confirmed"`), with exact quote verification, EN/Hinglish vague-term highlighting, a Deliverables Checklist, a default Not Included list, and prioritised client questions. The readiness strip scores confirmed scope and flags open P1 blockers; the trust drawer shows what was masked and the quote audit.
+3. **Resolve replies and scope changes:** Paste an EN/Hinglish client reply to merge answers into the live brief with quote verification, or check a mid-project request against the brief with verified citations and Warm / Swap / Firm responses.
+4. **Edit, copy, and export:** Edit any field inline, move items between buckets, click original-request quote chips to highlight their source span, copy ready-to-send **WhatsApp questions** or full **Markdown**, and export/import `.md` or `.json`.
+5. **Share a No-Login Client Answer Link (`/c/[clientId]`):** Clients tap preset options, type short replies, or pick **`Not sure yet`**, then click **`Confirm project details`**.
+6. **Track the Saved / Agreed Brief (`/b/[editId]`):** Dual-link view showing live confirmation status, source tags (`Original request`, `Client answer`, `Freelancer edit`, `Checklist rule`), timestamps, edits, one-click **`Save as PDF`**, and **`Delete Saved Data`**.
 
 ---
 
@@ -94,6 +95,9 @@ npx tsx src/lib/__tests__/api-pipeline.ts
 # Dual-token session store, client answer promotion, and delete checks
 npx tsx src/lib/__tests__/session-store.ts
 
+# Readiness, masked-input audit, reply merge, and scope guard checks
+npx tsx src/lib/__tests__/power-upgrades.ts
+
 # TypeScript strict check, lint, and production build
 npx tsc --noEmit
 npm run lint
@@ -104,6 +108,4 @@ npm run build
 
 ## Round 3 Roadmap
 
-1. **Scope Guard:** Mid-project change-request checker that compares new client asks against the Agreed Brief, flags out-of-scope creep, drafts **Warm / Swap / Firm** reply options, and appends to a timestamped change log.
-2. **WhatsApp Paste-Back & Auto-Merge Engine:** Paste a raw EN/Hinglish WhatsApp reply thread and deterministically map answers back to open P1–P3 questions with quote verification.
-3. **Opt-In Chrome Side-Panel Extension:** User-triggered capture on WhatsApp Web, Gmail, or LinkedIn that feeds selected messages directly into BriefReady and Scope Guard — zero background scraping or silent spying.
+1. **Opt-In Chrome Side-Panel Extension:** User-triggered capture on WhatsApp Web, Gmail, or LinkedIn that feeds selected messages directly into BriefReady and Scope Guard — zero background scraping or silent spying.

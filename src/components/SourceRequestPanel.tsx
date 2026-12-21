@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { AlertTriangle, CheckCircle2, Cpu, FileText, X, XCircle } from 'lucide-react';
 import type { ActiveQuote } from '@/hooks/useBriefWorkspace';
 import type { BriefResult, VagueTermFlag } from '@/lib/schema';
+import { TrustInspectorDrawer } from '@/components/TrustInspectorDrawer';
 
 interface SourceRequestPanelProps {
   brief: BriefResult;
@@ -104,13 +105,15 @@ export function SourceRequestPanel({
   return (
     <aside
       aria-label="Original client request"
-      className="rounded-xl border border-slate-200 bg-white shadow-sm lg:sticky lg:top-20"
+      className="relative paper-sheet-shadow lg:sticky lg:top-20"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3.5">
+      <span aria-hidden="true" className="paper-tape absolute -top-2 right-6 z-10 h-4 w-16 rotate-2" />
+      <div className="paper-sheet p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <FileText className="h-4 w-4 text-slate-500" />
-          <h2 className="text-sm font-semibold text-slate-900">
-            Original Client Request
+          <h2 className="font-[family-name:var(--font-display)] text-2xl text-[#1e1914]">
+            Original Request
           </h2>
         </div>
         <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-xs font-medium text-slate-700">
@@ -118,7 +121,7 @@ export function SourceRequestPanel({
         </span>
       </div>
 
-      <div className="p-5">
+      <div className="pt-4">
         {/* Active quote bar */}
         {activeQuote && (
           <div className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
@@ -137,7 +140,7 @@ export function SourceRequestPanel({
         )}
 
         {/* Highlighted source text in crisp mono/editorial style */}
-        <div className="max-h-[460px] overflow-y-auto whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50 p-4 font-mono text-[13px] leading-relaxed text-slate-800">
+        <div className="max-h-[460px] overflow-y-auto whitespace-pre-wrap rounded-md border border-[#d6cbb8] bg-[#f3ece0] p-4 font-mono text-xs leading-relaxed text-[#1e1914]">
           {segments.map((seg, idx) => {
             const hasVague = seg.vagueFlags.length > 0;
             const tooltip = hasVague
@@ -152,7 +155,7 @@ export function SourceRequestPanel({
                   title={tooltip}
                   className={`rounded-r border-l-4 border-blue-600 bg-blue-100 px-1 py-0.5 text-slate-950 ${
                     hasVague
-                      ? 'underline decoration-amber-400 decoration-2 underline-offset-4'
+                      ? 'highlighter-amber'
                       : ''
                   }`}
                 >
@@ -166,7 +169,7 @@ export function SourceRequestPanel({
                 <span
                   key={`${seg.start}-${seg.end}`}
                   title={tooltip}
-                  className="cursor-help rounded bg-amber-50 underline decoration-amber-400 decoration-2 underline-offset-4 transition hover:bg-amber-100"
+                  className="highlighter-amber cursor-help rounded bg-amber-50 px-0.5 transition hover:bg-amber-100"
                 >
                   {seg.text}
                 </span>
@@ -175,6 +178,10 @@ export function SourceRequestPanel({
 
             return <span key={`${seg.start}-${seg.end}`}>{seg.text}</span>;
           })}
+        </div>
+
+        <div className="mt-4">
+          <TrustInspectorDrawer meta={brief.meta} />
         </div>
 
         {/* Vague term legend / quick list */}
@@ -200,7 +207,7 @@ export function SourceRequestPanel({
       </div>
 
       {/* Bottom 4-pill metrics bar */}
-      <dl className="grid grid-cols-2 gap-2 border-t border-slate-200 bg-slate-50/70 px-4 py-3 text-xs sm:grid-cols-4">
+      <dl className="mt-4 grid grid-cols-2 gap-2 border-t border-[#d6cbb8] pt-3 text-xs sm:grid-cols-4">
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5">
           <dt className="flex items-center gap-1 text-emerald-700">
             <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
@@ -244,6 +251,7 @@ export function SourceRequestPanel({
           </dd>
         </div>
       </dl>
+      </div>
     </aside>
   );
 }

@@ -8,9 +8,28 @@ import {
   type BriefResult,
   type ClientQuestion,
   type DeliverableItem,
+  type PiiCounts,
   type WorkType,
 } from './schema';
 import { verifyBriefItems } from './verifyQuotes';
+
+function countPiiTokens(tokenMap: Record<string, string>): PiiCounts {
+  let emails = 0;
+  let phones = 0;
+  let upiIds = 0;
+
+  for (const token of Object.keys(tokenMap)) {
+    if (token.startsWith('[EMAIL_')) {
+      emails += 1;
+    } else if (token.startsWith('[PHONE_')) {
+      phones += 1;
+    } else if (token.startsWith('[UPI_')) {
+      upiIds += 1;
+    }
+  }
+
+  return { emails, phones, upiIds };
+}
 
 export type ProposalFn = (
   maskedText: string,
@@ -115,6 +134,11 @@ export async function runBriefPipeline(
   const unclear = verifiedItems.filter((item) => item.status === 'unclear');
   const missing = verifiedItems.filter((item) => item.status === 'missing');
 
+  const droppedQuotes = verifiedItems
+    .filter((item) => item.quote && !item.quote.verified)
+    .map((item) => item.quote!.text);
+  const piiCounts = countPiiTokens(tokenMap);
+
   // 5. Detect EN + Hinglish vague terms deterministically
   const vagueTerms = detectVagueTerms(rawRequest);
 
@@ -140,6 +164,9 @@ export async function runBriefPipeline(
       verifiedQuoteCount: verifiedCount,
       droppedQuoteCount: droppedCount,
       modelUsed,
+      maskedPreview: maskedText,
+      piiCounts,
+      droppedQuotes,
     },
   };
 

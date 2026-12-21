@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Caveat_Brush, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
 const inter = Inter({
@@ -14,6 +14,13 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const caveatBrush = Caveat_Brush({
+  weight: "400",
+  variable: "--font-caveat-brush",
+  subsets: ["latin"],
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "BriefReady — Quote-Verified Project Briefs",
   description:
@@ -24,9 +31,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${inter.variable} ${jetbrainsMono.variable} ${caveatBrush.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-slate-50 font-sans text-slate-900">
+      <body className="paper-canvas min-h-full flex flex-col font-sans text-slate-900">
         {children}
       </body>
     </html>

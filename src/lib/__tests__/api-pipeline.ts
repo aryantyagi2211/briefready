@@ -136,11 +136,23 @@ async function main(): Promise<void> {
       assert.ok(parsed.deliverables[0].text.includes(rawEmail));
       assert.ok(parsed.questions[0].question.includes(rawPhone));
 
-      // No masked tokens left anywhere in final serialized output
-      const serialized = JSON.stringify(parsed);
+      // No masked tokens left anywhere in brief content (outside meta.maskedPreview)
+      const withoutPreview = {
+        ...parsed,
+        meta: { ...parsed.meta, maskedPreview: undefined },
+      };
+      const serialized = JSON.stringify(withoutPreview);
       assert.ok(!serialized.includes('[EMAIL_1]'));
       assert.ok(!serialized.includes('[PHONE_1]'));
       assert.ok(!serialized.includes('[UPI_1]'));
+
+      // meta.maskedPreview intentionally stores ONLY masked text (zero raw PII)
+      assert.ok(parsed.meta.maskedPreview?.includes('[EMAIL_1]'));
+      assert.ok(parsed.meta.maskedPreview?.includes('[PHONE_1]'));
+      assert.ok(parsed.meta.maskedPreview?.includes('[UPI_1]'));
+      assert.ok(!parsed.meta.maskedPreview?.includes(rawEmail));
+      assert.ok(!parsed.meta.maskedPreview?.includes(rawPhone));
+      assert.ok(!parsed.meta.maskedPreview?.includes(rawUpi));
 
       // Vague terms detected deterministically
       const vagueTerms = parsed.vagueTerms.map((v) => v.term.toLowerCase());

@@ -130,7 +130,7 @@ export function QuestionsAndExportBar({
       {/* Prioritised Client Questions */}
       <section
         aria-label="Prioritised Client Questions"
-        className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+        className="paper-sheet p-5"
       >
         <div className="mb-3.5 flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
@@ -242,7 +242,7 @@ export function QuestionsAndExportBar({
       {/* Export & Copy Action Bar */}
       <section
         aria-label="Export and copy actions"
-        className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+        className="paper-sheet p-5"
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-slate-900">

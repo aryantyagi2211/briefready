@@ -73,11 +73,21 @@ export const ClientQuestionSchema = z.object({
 });
 export type ClientQuestion = z.infer<typeof ClientQuestionSchema>;
 
+export const PiiCountsSchema = z.object({
+  emails: z.number().int().min(0),
+  phones: z.number().int().min(0),
+  upiIds: z.number().int().min(0),
+});
+export type PiiCounts = z.infer<typeof PiiCountsSchema>;
+
 export const BriefMetaSchema = z.object({
   createdAt: z.iso.datetime(),
   verifiedQuoteCount: z.number().int().min(0),
   droppedQuoteCount: z.number().int().min(0),
   modelUsed: z.string().optional(),
+  maskedPreview: z.string().optional(),
+  piiCounts: PiiCountsSchema.optional(),
+  droppedQuotes: z.array(z.string()).optional(),
 });
 export type BriefMeta = z.infer<typeof BriefMetaSchema>;
 
