@@ -47,23 +47,25 @@ export function IntakePanel({
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-8">
-      <section className="relative flex flex-col items-center gap-7 pt-2 text-center xl:flex-row xl:justify-center xl:gap-0">
-        <div className="paper-sheet-shadow mx-auto w-full max-w-[44rem] xl:shrink-0">
-          <div className="paper-sheet bg-white px-6 py-6 sm:px-12 sm:py-8">
-            <h2 className="text-balance font-[family-name:var(--font-display)] text-4xl leading-tight text-[#1e1914] sm:text-5xl">
-              Turn vague client messages into{' '}
-              <span className="highlighter-green inline-block">quote-verified</span>{' '}
-              briefs
-            </h2>
+      <section className="relative flex flex-col items-center gap-4 pt-2 text-center">
+        <div className="relative flex w-full flex-col items-center gap-7 xl:flex-row xl:justify-center xl:gap-0">
+          <div className="paper-sheet-shadow mx-auto w-full max-w-[44rem] xl:shrink-0">
+            <div className="paper-sheet bg-white px-6 py-6 sm:px-12 sm:py-8">
+              <h2 className="text-balance font-[family-name:var(--font-display)] text-4xl leading-tight text-[#1e1914] sm:text-5xl">
+                Turn vague client messages into{' '}
+                <span className="highlighter-green inline-block">quote-verified</span>{' '}
+                briefs
+              </h2>
+            </div>
+          </div>
+          <div className="paper-sheet-shadow relative -mt-3 w-44 -rotate-2 self-end sm:mr-4 xl:-ml-5 xl:mt-0 xl:mr-0 xl:shrink-0 xl:self-center xl:rotate-3">
+            <span aria-hidden="true" className="paper-tape absolute -top-2 left-1/2 z-10 h-5 w-20 -translate-x-1/2 -rotate-3" />
+            <aside className="paper-sheet bg-[#f2d879] px-4 py-4 text-left font-[family-name:var(--font-display)] text-2xl leading-tight text-amber-950">
+              Clear Brief.<br />Confident Quote.
+            </aside>
           </div>
         </div>
-        <div className="paper-sheet-shadow relative -mt-3 w-44 -rotate-2 self-end sm:mr-4 xl:-ml-5 xl:mt-0 xl:mr-0 xl:shrink-0 xl:self-center xl:rotate-3">
-          <span aria-hidden="true" className="paper-tape absolute -top-2 left-1/2 z-10 h-5 w-20 -translate-x-1/2 -rotate-3" />
-          <aside className="paper-sheet bg-[#f2d879] px-4 py-4 text-left font-[family-name:var(--font-display)] text-2xl leading-tight text-amber-950">
-            Clear Brief.<br />Confident Quote.
-          </aside>
-        </div>
-        <p className="mx-auto max-w-2xl text-sm leading-relaxed text-[#574e42] sm:text-base">
+        <p className="mx-auto w-full max-w-5xl text-sm leading-relaxed text-[#574e42] sm:text-base">
           Paste any messy English or Hinglish request. Every confirmed point is
           linked to an exact client quote — unknowns stay marked{' '}
           <span className="font-medium text-[#1e1914]">&ldquo;To be confirmed&rdquo;</span>.
