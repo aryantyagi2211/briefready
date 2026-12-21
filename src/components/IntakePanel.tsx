@@ -47,8 +47,8 @@ export function IntakePanel({
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-8">
-      <section className="relative flex flex-col items-center gap-7 pt-2 text-center">
-        <div className="paper-sheet-shadow mx-auto w-full max-w-[44rem]">
+      <section className="relative flex flex-col items-center gap-7 pt-2 text-center xl:flex-row xl:justify-center xl:gap-0">
+        <div className="paper-sheet-shadow mx-auto w-full max-w-[44rem] xl:shrink-0">
           <div className="paper-sheet bg-white px-6 py-6 sm:px-12 sm:py-8">
             <h2 className="text-balance font-[family-name:var(--font-display)] text-4xl leading-tight text-[#1e1914] sm:text-5xl">
               Turn vague client messages into{' '}
@@ -57,9 +57,12 @@ export function IntakePanel({
             </h2>
           </div>
         </div>
-        <aside className="hidden -rotate-2 rounded-sm bg-amber-100 px-4 py-3 text-left font-[family-name:var(--font-display)] text-2xl leading-tight text-amber-950 shadow-md xl:absolute xl:-right-12 xl:top-8 xl:block">
-          Clear Brief.<br />Confident Quote.
-        </aside>
+        <div className="paper-sheet-shadow relative -mt-3 w-44 -rotate-2 self-end sm:mr-4 xl:-ml-5 xl:mt-0 xl:mr-0 xl:shrink-0 xl:self-center xl:rotate-3">
+          <span aria-hidden="true" className="paper-tape absolute -top-2 left-1/2 z-10 h-5 w-20 -translate-x-1/2 -rotate-3" />
+          <aside className="paper-sheet bg-[#f2d879] px-4 py-4 text-left font-[family-name:var(--font-display)] text-2xl leading-tight text-amber-950">
+            Clear Brief.<br />Confident Quote.
+          </aside>
+        </div>
         <p className="mx-auto max-w-2xl text-sm leading-relaxed text-[#574e42] sm:text-base">
           Paste any messy English or Hinglish request. Every confirmed point is
           linked to an exact client quote — unknowns stay marked{' '}
@@ -229,19 +232,28 @@ export function IntakePanel({
         </article>
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-        <div className="flex items-center justify-center gap-2 rounded-md bg-[#fbf8f1] px-3 py-2 text-xs font-medium text-[#1e1914] paper-sheet-shadow-sm">
-          <ShieldCheck className="h-4 w-4 text-emerald-600" />
-          Exact quote verification
-        </div>
-        <div className="flex items-center justify-center gap-2 rounded-md bg-[#fbf8f1] px-3 py-2 text-xs font-medium text-[#1e1914] paper-sheet-shadow-sm">
-          <Lock className="h-4 w-4 text-emerald-700" />
-          PII masked before AI
-        </div>
-        <div className="flex items-center justify-center gap-2 rounded-md bg-[#fbf8f1] px-3 py-2 text-xs font-medium text-[#1e1914] paper-sheet-shadow-sm">
-          <UserX className="h-4 w-4 text-[#574e42]" />
-          Zero login required
-        </div>
+      <div className="grid grid-cols-1 gap-4 pt-1 sm:grid-cols-3">
+        <article className="relative -rotate-1 paper-sheet-shadow">
+          <div aria-hidden="true" className="paper-sheet absolute inset-0 translate-x-1.5 translate-y-1 bg-[#c7e9ae]" />
+          <div className="paper-sheet relative flex min-h-16 items-center justify-center gap-2 px-3 py-3 text-xs font-semibold text-[#1e1914]">
+            <ShieldCheck aria-hidden="true" className="h-4 w-4 shrink-0 text-emerald-700" />
+            Exact quote verification
+          </div>
+        </article>
+        <article className="relative rotate-1 paper-sheet-shadow">
+          <div aria-hidden="true" className="paper-sheet absolute inset-0 translate-x-1.5 translate-y-1 bg-[#f5dfa4]" />
+          <div className="paper-sheet relative flex min-h-16 items-center justify-center gap-2 px-3 py-3 text-xs font-semibold text-[#1e1914]">
+            <Lock aria-hidden="true" className="h-4 w-4 shrink-0 text-emerald-700" />
+            PII masked before AI
+          </div>
+        </article>
+        <article className="relative -rotate-1 paper-sheet-shadow">
+          <div aria-hidden="true" className="paper-sheet absolute inset-0 translate-x-1.5 translate-y-1 bg-[#f2c7bd]" />
+          <div className="paper-sheet relative flex min-h-16 items-center justify-center gap-2 px-3 py-3 text-xs font-semibold text-[#1e1914]">
+            <UserX aria-hidden="true" className="h-4 w-4 shrink-0 text-[#574e42]" />
+            Zero login required
+          </div>
+        </article>
       </div>
     </div>
   );
