@@ -59,9 +59,9 @@ export function IntakePanel({
               </h2>
             </div>
           </div>
-          <div className="paper-sheet-shadow relative -mt-3 w-44 -rotate-2 self-end sm:mr-4 xl:-ml-16 xl:mt-3 xl:mr-0 xl:shrink-0 xl:self-start xl:rotate-3">
+          <div className="paper-sheet-shadow relative mt-1 w-44 -rotate-2 self-end sm:mr-4 xl:-ml-16 xl:mt-7 xl:mr-0 xl:shrink-0 xl:self-start xl:rotate-3">
             <span aria-hidden="true" className="paper-tape absolute -top-2 left-1/2 z-10 h-5 w-20 -translate-x-1/2 -rotate-3" />
-            <aside className="paper-sheet bg-[#f2d879] px-4 py-4 text-left font-[family-name:var(--font-display)] text-2xl leading-tight text-amber-950">
+            <aside className="paper-sheet paper-sticky-note px-4 py-4 text-left font-[family-name:var(--font-display)] text-2xl leading-tight text-amber-950">
               Clear Brief.<br />Confident Quote.
             </aside>
           </div>

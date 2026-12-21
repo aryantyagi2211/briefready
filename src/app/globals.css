@@ -49,6 +49,10 @@ body {
   );
 }
 
+.paper-sticky-note {
+  background-color: #fff0b3;
+}
+
 .paper-sheet-shadow {
   filter: drop-shadow(0 8px 18px rgba(30, 25, 20, 0.1))
     drop-shadow(0 2px 5px rgba(30, 25, 20, 0.06));
