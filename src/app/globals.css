@@ -53,12 +53,11 @@ html::-webkit-scrollbar-thumb:hover {
 
 .paper-canvas {
   background-color: #f3e8d3;
-  background-image:
-    url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.16'/%3E%3C/svg%3E"),
-    radial-gradient(rgba(30, 25, 20, 0.045) 1px, transparent 0),
-    radial-gradient(rgba(140, 110, 70, 0.035) 1px, transparent 0);
-  background-size: 180px 180px, 22px 22px, 15px 15px;
-  background-position: 0 0, 0 0, 9px 11px;
+  background-image: url("/vintage-torn-cream-paper.png");
+  background-attachment: fixed;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
 }
 
 .paper-sheet {
