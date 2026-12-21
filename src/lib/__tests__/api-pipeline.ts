@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
+import { z } from 'zod';
 import { runBriefPipeline, type ProposalFn } from '../pipeline';
-import { LLMProposalSchema } from '../llm';
+import {
+  callStructuredGemini,
+  LLMProposalSchema,
+  UpstreamLLMError,
+} from '../llm';
 import { checkRateLimit } from '../rateLimit';
 import { BriefResultSchema } from '../schema';
 
@@ -14,6 +19,54 @@ async function check(name: string, fn: () => void | Promise<void>): Promise<void
   } catch (err) {
     console.error(`FAIL: ${name}`);
     throw err;
+  }
+}
+
+const structuredGeminiTestOptions = {
+  systemInstruction: 'Return the requested JSON.',
+  userPrompt: 'Return { "ok": true }.',
+  responseJsonSchema: {
+    type: 'OBJECT',
+    properties: { ok: { type: 'BOOLEAN' } },
+    required: ['ok'],
+  },
+  schema: z.object({ ok: z.boolean() }),
+  openAISchemaSummary: '',
+};
+
+function jsonResponse(body: unknown, status: number): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+async function withGeminiTestFetch(
+  fetcher: typeof fetch,
+  run: () => Promise<void>
+): Promise<void> {
+  const originalFetch = globalThis.fetch;
+  const originalGeminiKey = process.env.GEMINI_API_KEY;
+  const originalOpenAIKey = process.env.OPENAI_API_KEY;
+
+  process.env.GEMINI_API_KEY = 'test-gemini-key';
+  delete process.env.OPENAI_API_KEY;
+  globalThis.fetch = fetcher;
+
+  try {
+    await run();
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalGeminiKey === undefined) {
+      delete process.env.GEMINI_API_KEY;
+    } else {
+      process.env.GEMINI_API_KEY = originalGeminiKey;
+    }
+    if (originalOpenAIKey === undefined) {
+      delete process.env.OPENAI_API_KEY;
+    } else {
+      process.env.OPENAI_API_KEY = originalOpenAIKey;
+    }
   }
 }
 
@@ -220,6 +273,76 @@ async function main(): Promise<void> {
     // Different IP should still be allowed
     const otherRes = checkRateLimit(otherIp);
     assert.equal(otherRes.allowed, true);
+  });
+
+  await check('Gemini retries temporary 503s and succeeds on the third attempt', async () => {
+    let requestCount = 0;
+    await withGeminiTestFetch(
+      async () => {
+        requestCount += 1;
+        if (requestCount < 3) {
+          return jsonResponse(
+            {
+              error: {
+                code: 503,
+                message: 'Temporary high demand',
+                status: 'UNAVAILABLE',
+              },
+            },
+            503
+          );
+        }
+
+        return jsonResponse(
+          {
+            candidates: [
+              {
+                content: {
+                  parts: [{ text: '{"ok":true}' }],
+                  role: 'model',
+                },
+                finishReason: 'STOP',
+                index: 0,
+              },
+            ],
+          },
+          200
+        );
+      },
+      async () => {
+        const result = await callStructuredGemini(structuredGeminiTestOptions);
+
+        assert.deepEqual(result.data, { ok: true });
+        assert.equal(requestCount, 3);
+      }
+    );
+  });
+
+  await check('Gemini does not retry non-transient 400 responses', async () => {
+    let requestCount = 0;
+    await withGeminiTestFetch(
+      async () => {
+        requestCount += 1;
+        return jsonResponse(
+          {
+            error: {
+              code: 400,
+              message: 'Invalid request',
+              status: 'INVALID_ARGUMENT',
+            },
+          },
+          400
+        );
+      },
+      async () => {
+        await assert.rejects(
+          callStructuredGemini(structuredGeminiTestOptions),
+          UpstreamLLMError
+        );
+
+        assert.equal(requestCount, 1);
+      }
+    );
   });
 
   console.log(`\nALL ${passed} API PIPELINE CHECKS PASSED!`);

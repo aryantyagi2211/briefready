@@ -6,6 +6,15 @@ export const REQUEST_TIMEOUT_MS = 15_000;
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 export const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 
+const GEMINI_RETRY_OPTIONS = {
+  attempts: 3,
+  initialDelay: 0.5,
+  maxDelay: 1.5,
+  expBase: 2,
+  jitter: 0.2,
+  httpStatusCodes: [503],
+};
+
 export class MissingApiKeyError extends Error {
   constructor(
     message = 'No AI provider API key is configured. Please set GEMINI_API_KEY on the server.'
@@ -133,7 +142,8 @@ export interface StructuredGeminiResult<T> {
 /**
  * Shared structured-output helper for all BriefReady AI routes:
  * - Primary: Gemini (`gemini-3.5-flash-lite` on `v1beta`) with `responseJsonSchema`,
- *   low temperature, 15s timeout, and 1 retry on JSON/Zod failure.
+ *   low temperature, a 15s timeout, one retry for temporary 503s, and one retry
+ *   for JSON/Zod validation failures.
  * - Fallback: OpenAI-compatible native `fetch` if Gemini fails and `OPENAI_API_KEY` is set.
  * - Safe sanitized error logging; never logs API keys or raw user text.
  */
@@ -156,7 +166,10 @@ export async function callStructuredGemini<T>(
     try {
       const ai = new GoogleGenAI({
         apiKey: geminiKey,
-        httpOptions: { apiVersion: 'v1beta' },
+        httpOptions: {
+          apiVersion: 'v1beta',
+          retryOptions: GEMINI_RETRY_OPTIONS,
+        },
       });
 
       const data = await callWithRetry(options.schema, async (retryHint) => {
