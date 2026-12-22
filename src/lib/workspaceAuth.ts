@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 export const WORKSPACE_TTL_SECONDS = 15_552_000;
 
 export function normalizeWorkspaceHandle(handle: string): string | null {
-  const normalized = handle.trim().toLowerCase();
+  const normalized = handle.trim();
   return normalized.length >= 3 && normalized.length <= 100
     ? normalized
     : null;

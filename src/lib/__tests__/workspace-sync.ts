@@ -106,11 +106,11 @@ async function main(): Promise<void> {
   delete process.env.UPSTASH_REDIS_REST_TOKEN;
 
   const handle = `Sync-${Date.now()}@Example.com`;
-  const normalizedHandle = handle.trim().toLowerCase();
+  const normalizedHandle = handle.trim();
   const pin = '1234-safe-pin';
   const account = await createWorkspaceAccount(handle, pin);
 
-  await check('workspace stores a salted PIN hash and normalizes its handle', () => {
+  await check('workspace stores a salted PIN hash and trims its handle', () => {
     assert.ok(account);
     assert.equal(account.handle, normalizedHandle);
     assert.equal(account.handleHash, hashWorkspaceHandle(normalizedHandle));
@@ -125,6 +125,24 @@ async function main(): Promise<void> {
       account?.handleHash
     );
     assert.equal(await verifyWorkspaceCredentials(handle, 'wrong-pin'), null);
+  });
+
+  await check('workspace handles preserve case and resolve separately', async () => {
+    const mixedCase = await createWorkspaceAccount('Aryan', pin);
+    assert.ok(mixedCase);
+    assert.equal(
+      (await verifyWorkspaceCredentials('Aryan', pin))?.handle,
+      'Aryan'
+    );
+    assert.equal(await verifyWorkspaceCredentials('aryan', pin), null);
+
+    const lowercase = await createWorkspaceAccount('aryan', pin);
+    assert.ok(lowercase);
+    assert.notEqual(lowercase.handleHash, mixedCase.handleHash);
+    assert.equal(
+      (await verifyWorkspaceCredentials('aryan', pin))?.handle,
+      'aryan'
+    );
   });
 
   const token = account ? await issueWorkspaceToken(account.handleHash) : '';

@@ -245,6 +245,35 @@ function SavedBriefPageInner() {
     []
   );
 
+  const updateQuestion = (
+    id: string,
+    patch: Partial<Pick<ClientQuestion, 'question' | 'priority'>>
+  ) =>
+    updateBrief((prev) => ({
+      ...prev,
+      questions: prev.questions.map((question) =>
+        question.id === id ? { ...question, ...patch } : question
+      ),
+    }));
+
+  const addQuestion = (priority: 1 | 2 | 3, question: string) => {
+    const trimmed = question.trim();
+    if (!trimmed) return;
+    updateBrief((prev) => ({
+      ...prev,
+      questions: [
+        ...prev.questions,
+        { id: makeId('q'), priority, question: trimmed },
+      ],
+    }));
+  };
+
+  const deleteQuestion = (id: string) =>
+    updateBrief((prev) => ({
+      ...prev,
+      questions: prev.questions.filter((question) => question.id !== id),
+    }));
+
   const saveToMyBriefs = async () => {
     setIsLinkingWorkspace(true);
     setError(null);
@@ -450,16 +479,7 @@ function SavedBriefPageInner() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-5 px-4 py-6 sm:px-6 print:hidden">
-        {refreshToast && (
-          <div
-            role="status"
-            className="paper-strip flex items-center gap-2 bg-emerald-100 px-4 py-2.5 text-sm font-semibold text-emerald-900"
-          >
-            <CheckCircle2 className="h-4 w-4" />
-            {refreshToast}
-          </div>
-        )}
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 print:hidden lg:h-[calc(100vh-5.5rem)] lg:min-h-0 lg:flex-none">
         {isLoading && (
           <div className="paper-sheet flex items-center gap-2 p-6 text-sm text-[#574e42]">
             <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
@@ -478,7 +498,116 @@ function SavedBriefPageInner() {
         )}
 
         {session && (
-          <>
+          <div className="grid gap-5 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(17rem,0.3fr)_minmax(0,0.7fr)] lg:gap-6">
+            <aside className="space-y-4 lg:sticky lg:top-0 lg:max-h-full lg:overflow-y-auto">
+              <QuestionsAndExportBar
+                brief={session.brief}
+                onUpdateQuestion={updateQuestion}
+                onAddQuestion={addQuestion}
+                onDeleteQuestion={deleteQuestion}
+                onDownloadMarkdown={handleDownloadMarkdown}
+                onExportJson={handleExportJson}
+                onNewRequest={() => router.push('/')}
+                showQuestions={false}
+                compactActions
+              />
+              <section
+                aria-label="Saved brief actions"
+                className="paper-sheet space-y-3 p-4"
+              >
+                <h2 className="font-[family-name:var(--font-display)] text-xl text-[#1e1914]">
+                  Saved Brief
+                </h2>
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={handleSave}
+                  className="paper-btn-orange paper-strip inline-flex w-full items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold disabled:opacity-50"
+                >
+                  {isSaving ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4" />
+                  )}
+                  Save Changes
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-[#8c7f6a] bg-white px-3.5 py-2 text-sm font-semibold text-[#1e1914] transition hover:bg-[#f3ece0]"
+                >
+                  <Download className="h-4 w-4" />
+                  Save as PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadMarkdown}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                >
+                  <Download className="h-4 w-4" />
+                  Download .md
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportJson}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                >
+                  <FileJson className="h-4 w-4" />
+                  Export .json
+                </button>
+                {saveMessage && (
+                  <span
+                    role="status"
+                    className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    {saveMessage}
+                  </span>
+                )}
+                {error && session && (
+                  <p role="alert" className="text-xs font-medium text-rose-700">
+                    {error}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-2 border-t border-[#e5dccd] pt-3">
+                  {confirmDelete && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(false)}
+                      className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={isDeleting}
+                    onClick={handleDelete}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+                  >
+                    {isDeleting ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Trash2 className="h-3.5 w-3.5" />
+                    )}
+                    {confirmDelete
+                      ? 'Confirm Delete Forever'
+                      : 'Delete Saved Data'}
+                  </button>
+                </div>
+              </section>
+            </aside>
+
+            <div className="min-w-0 space-y-5 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
+              {refreshToast && (
+                <div
+                  role="status"
+                  className="paper-strip flex items-center gap-2 bg-emerald-100 px-4 py-2.5 text-sm font-semibold text-emerald-900"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  {refreshToast}
+                </div>
+              )}
             {/* Prominent blue-50 Share & Edit Links card */}
             <section
               aria-label="Share and edit links"
@@ -575,9 +704,9 @@ function SavedBriefPageInner() {
               role="tabpanel"
               id="workspace-panel-review"
               aria-labelledby="workspace-tab-review"
-              className="grid grid-cols-1 items-start gap-6 pt-3 lg:grid-cols-12"
+              className="grid grid-cols-1 items-start gap-6 pt-3 xl:grid-cols-12"
             >
-              <div className="lg:col-span-5">
+              <div className="xl:col-span-5">
                 <SourceRequestPanel
                   brief={session.brief}
                   activeQuote={activeQuote}
@@ -585,7 +714,7 @@ function SavedBriefPageInner() {
                 />
               </div>
 
-              <div className="space-y-5 lg:col-span-7">
+              <div className="space-y-5 xl:col-span-7">
                 <BriefBuckets
                   brief={session.brief}
                   onUpdateItem={(
@@ -734,37 +863,13 @@ function SavedBriefPageInner() {
 
                 <QuestionsAndExportBar
                   brief={session.brief}
-                  onUpdateQuestion={(
-                    id: string,
-                    patch: Partial<Pick<ClientQuestion, 'question' | 'priority'>>
-                  ) =>
-                    updateBrief((prev) => ({
-                      ...prev,
-                      questions: prev.questions.map((q) =>
-                        q.id === id ? { ...q, ...patch } : q
-                      ),
-                    }))
-                  }
-                  onAddQuestion={(priority, question) => {
-                    const trimmed = question.trim();
-                    if (!trimmed) return;
-                    updateBrief((prev) => ({
-                      ...prev,
-                      questions: [
-                        ...prev.questions,
-                        { id: makeId('q'), priority, question: trimmed },
-                      ],
-                    }));
-                  }}
-                  onDeleteQuestion={(id) =>
-                    updateBrief((prev) => ({
-                      ...prev,
-                      questions: prev.questions.filter((q) => q.id !== id),
-                    }))
-                  }
+                  onUpdateQuestion={updateQuestion}
+                  onAddQuestion={addQuestion}
+                  onDeleteQuestion={deleteQuestion}
                   onDownloadMarkdown={handleDownloadMarkdown}
                   onExportJson={handleExportJson}
                   onNewRequest={() => router.push('/')}
+                  showExport={false}
                 />
               </div>
             </div>
@@ -794,94 +899,8 @@ function SavedBriefPageInner() {
                 <ScopeGuardPanel brief={session.brief} />
               </div>
             )}
-
-            {/* Bottom utility bar */}
-            <section
-              aria-label="Brief actions"
-              className="paper-sheet flex flex-wrap items-center justify-between gap-3 p-4"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={isSaving}
-                  onClick={handleSave}
-                  className="paper-btn-orange paper-strip inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold disabled:opacity-50"
-                >
-                  {isSaving ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Save className="h-4 w-4" />
-                  )}
-                  Save Changes
-                </button>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#8c7f6a] bg-white px-3.5 py-2 text-xs font-semibold text-[#1e1914] transition hover:bg-[#f3ece0]"
-                >
-                  <Download className="h-4 w-4" />
-                  Save as PDF
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDownloadMarkdown}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                >
-                  <Download className="h-4 w-4" />
-                  Download .md
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExportJson}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                >
-                  <FileJson className="h-4 w-4" />
-                  Export .json
-                </button>
-                {saveMessage && (
-                  <span
-                    role="status"
-                    className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700"
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                    {saveMessage}
-                  </span>
-                )}
-                {error && (
-                  <span className="text-xs font-medium text-rose-700">
-                    {error}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2">
-                {confirmDelete && (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDelete(false)}
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    Cancel
-                  </button>
-                )}
-                <button
-                  type="button"
-                  disabled={isDeleting}
-                  onClick={handleDelete}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3.5 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
-                >
-                  {isDeleting ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Trash2 className="h-3.5 w-3.5" />
-                  )}
-                  {confirmDelete
-                    ? 'Confirm Delete Forever'
-                    : 'Delete Saved Data'}
-                </button>
-              </div>
-            </section>
-          </>
+            </div>
+          </div>
         )}
       </main>
 

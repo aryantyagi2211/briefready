@@ -40,6 +40,7 @@ interface QuestionsAndExportBarProps {
   showQuestions?: boolean;
   showExport?: boolean;
   showSecondaryActions?: boolean;
+  compactActions?: boolean;
 }
 
 const PRIORITY_BADGES: Record<
@@ -103,6 +104,7 @@ export function QuestionsAndExportBar({
   showQuestions = true,
   showExport = true,
   showSecondaryActions = true,
+  compactActions = false,
 }: QuestionsAndExportBarProps) {
   const [newQuestion, setNewQuestion] = useState('');
   const [newPriority, setNewPriority] = useState<1 | 2 | 3>(2);
@@ -304,7 +306,13 @@ export function QuestionsAndExportBar({
         )}
 
         {/* Prominent WhatsApp & Markdown copy buttons */}
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div
+          className={
+            compactActions
+              ? 'grid grid-cols-1 gap-2.5'
+              : 'grid grid-cols-1 gap-2.5 sm:grid-cols-2'
+          }
+        >
           <button
             type="button"
             onClick={() => handleCopy('whatsapp')}
