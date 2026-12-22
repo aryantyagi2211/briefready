@@ -156,6 +156,43 @@ async function main(): Promise<void> {
     assert.equal('ownerHandleHash' in postBody, false);
   });
 
+  await check('client GET and answer POST mask raw PII in the original request', async () => {
+    const rawEmail = 'judge@example.com';
+    const rawPhone = '9876543210';
+    const rawUpi = 'judge@upi';
+    const piiSession = await createSession({
+      ...brief,
+      originalRequest: `Contact ${rawEmail} or ${rawPhone}; pay via ${rawUpi}.`,
+    });
+
+    const params = Promise.resolve({ clientId: piiSession.clientId });
+    const getResponse = await getClientSessionRoute(
+      new Request(`http://localhost/api/client/${piiSession.clientId}`),
+      { params }
+    );
+    assert.equal(getResponse.status, 200);
+    const getPayload = JSON.stringify(await getResponse.json());
+    for (const rawValue of [rawEmail, rawPhone, rawUpi]) {
+      assert.equal(getPayload.includes(rawValue), false);
+    }
+
+    const postResponse = await postClientAnswersRoute(
+      new Request(`http://localhost/api/client/${piiSession.clientId}/answer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ answers: [], confirm: false }),
+      }),
+      { params }
+    );
+    assert.equal(postResponse.status, 200);
+    const postPayload = JSON.stringify(await postResponse.json());
+    for (const rawValue of [rawEmail, rawPhone, rawUpi]) {
+      assert.equal(postPayload.includes(rawValue), false);
+    }
+
+    await deleteSessionByEditId(piiSession.editId);
+  });
+
   await check('updateSessionBrief persists freelancer edits', async () => {
     const updatedBrief: BriefResult = {
       ...created.brief,

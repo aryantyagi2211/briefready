@@ -428,7 +428,7 @@ function SavedBriefPageInner() {
   };
 
   return (
-    <div className="paper-canvas flex min-h-screen flex-col text-[#1e1914]">
+    <div className="agreed-brief-page paper-canvas flex min-h-screen flex-col text-[#1e1914]">
       <header className="sticky top-0 z-20 mx-auto w-full max-w-7xl px-4 py-3.5 sm:px-6 print:hidden">
         <div className="paper-sheet-shadow-sm">
         <div className="paper-sheet flex flex-wrap items-center justify-between gap-3 px-4 py-3">
@@ -511,7 +511,7 @@ function SavedBriefPageInner() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 print:hidden">
+      <main className="agreed-brief-main mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 print:hidden">
         {isLoading && (
           <div className="paper-sheet flex items-center gap-2 p-6 text-sm text-[#574e42]">
             <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
@@ -530,7 +530,7 @@ function SavedBriefPageInner() {
         )}
 
         {session && (
-          <div className="grid items-start gap-6 lg:grid-cols-12">
+          <div className="agreed-brief-layout grid items-start gap-6 lg:grid-cols-12">
             <div
               ref={leftStackRef}
               className="paper-sticky-stack space-y-5 lg:col-span-5"
@@ -639,7 +639,7 @@ function SavedBriefPageInner() {
               </section>
             </div>
 
-            <div className="min-w-0 space-y-5 lg:col-span-7">
+            <div className="agreed-brief-content min-w-0 space-y-5 lg:col-span-7">
               {refreshToast && (
                 <div
                   role="status"

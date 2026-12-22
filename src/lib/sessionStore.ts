@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { BriefResultSchema, type BriefItem, type BriefResult, type ItemStatus } from './schema';
 import { computeReadiness, type ReadinessStatus } from './readiness';
 import { detectVagueTerms } from './detectVagueTerms';
+import { maskPII } from './maskPII';
 import { findQuestionItemMatch } from './questionItemMatcher';
 import {
   isValidSessionId,
@@ -212,7 +213,13 @@ function toPublicSession(session: StoredSession): PublicClientSession {
   } = session;
   void omittedEditId;
   void omittedOwnerHandleHash;
-  return PublicClientSessionSchema.parse(publicData);
+  return PublicClientSessionSchema.parse({
+    ...publicData,
+    brief: {
+      ...session.brief,
+      originalRequest: maskPII(session.brief.originalRequest).maskedText,
+    },
+  });
 }
 
 function parseStoredSession(raw: string | null): StoredSession | null {
