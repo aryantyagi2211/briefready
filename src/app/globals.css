@@ -27,33 +27,39 @@ body {
   font-family: var(--font-sans);
 }
 
-html,
-.paper-sticky-stack {
+html {
   scrollbar-color: #b8a78d #f3e8d3;
   scrollbar-width: thin;
 }
 
-html::-webkit-scrollbar,
-.paper-sticky-stack::-webkit-scrollbar {
+html::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
-html::-webkit-scrollbar-track,
-.paper-sticky-stack::-webkit-scrollbar-track {
+html::-webkit-scrollbar-track {
   background: #f3e8d3;
 }
 
-html::-webkit-scrollbar-thumb,
-.paper-sticky-stack::-webkit-scrollbar-thumb {
+html::-webkit-scrollbar-thumb {
   background: #b8a78d;
   border: 1px solid #f3e8d3;
   border-radius: 999px;
 }
 
-html::-webkit-scrollbar-thumb:hover,
-.paper-sticky-stack::-webkit-scrollbar-thumb:hover {
+html::-webkit-scrollbar-thumb:hover {
   background: #9c896b;
+}
+
+.paper-sticky-stack,
+.paper-scrollbar-hidden {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.paper-sticky-stack::-webkit-scrollbar,
+.paper-scrollbar-hidden::-webkit-scrollbar {
+  display: none;
 }
 
 @media (min-width: 64rem) {
