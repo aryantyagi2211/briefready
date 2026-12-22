@@ -51,25 +51,11 @@ html::-webkit-scrollbar-thumb:hover {
   background: #9c896b;
 }
 
-.paper-sticky-stack,
-.paper-scrollbar-hidden {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-.paper-sticky-stack::-webkit-scrollbar,
-.paper-scrollbar-hidden::-webkit-scrollbar {
-  display: none;
-}
-
 @media (min-width: 64rem) {
   .paper-sticky-stack {
     position: sticky;
-    top: 5rem;
-    max-height: calc(100vh - 9.5rem);
+    top: var(--paper-sticky-top, 5rem);
     align-self: flex-start;
-    overflow-y: auto;
-    overscroll-behavior: contain;
     padding: 0.5rem;
   }
 }

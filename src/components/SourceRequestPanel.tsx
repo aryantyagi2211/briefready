@@ -142,7 +142,7 @@ export function SourceRequestPanel({
         )}
 
         {/* Highlighted source text in crisp mono/editorial style */}
-        <div className="paper-scrollbar-hidden max-h-[460px] overflow-y-auto whitespace-pre-wrap rounded-md border border-[#d6cbb8] bg-[#f3ece0] p-4 font-mono text-xs leading-relaxed text-[#1e1914]">
+        <div className="whitespace-pre-wrap rounded-md border border-[#d6cbb8] bg-[#f3ece0] p-4 font-mono text-xs leading-relaxed text-[#1e1914]">
           {segments.map((seg, idx) => {
             const hasVague = seg.vagueFlags.length > 0;
             const tooltip = hasVague
