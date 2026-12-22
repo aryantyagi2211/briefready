@@ -311,7 +311,19 @@ async function main(): Promise<void> {
     async () => {
       const brief = makeBaseBrief();
       const rawEmail = 'boss@bakery.in';
-      const clientMessage = `Please also add full online Razorpay payments and send invoice to ${rawEmail}. Oh and keep the WhatsApp button.`;
+      const clientMessage = `Please also add full online Razorpay payments and send invoice to ${rawEmail}. Oh and keep the WhatsApp button. Please add API payments for free.`;
+      const scopeBrief: BriefResult = {
+        ...brief,
+        confirmed: [
+          ...brief.confirmed,
+          {
+            ...brief.confirmed[0],
+            id: 'c-short',
+            label: 'API',
+            quote: null,
+          },
+        ],
+      };
 
       const mockGuard: ScopeGuardProposalFn = async ({ maskedMessage }) => {
         assert.ok(!maskedMessage.includes(rawEmail), 'Raw email leaked in scope guard!');
@@ -336,6 +348,14 @@ async function main(): Promise<void> {
                 citedSource: 'not_included',
                 reason: 'Not included in the agreed 5-page scope.',
               },
+              {
+                ask: 'Add API payments for free',
+                askQuote: 'add API payments for free',
+                verdict: 'in_scope',
+                citedLine: 'The agreed brief includes API payments for free',
+                citedSource: 'confirmed',
+                reason: 'The brief says API payments are included.',
+              },
             ],
             replies: {
               warm: `Happy to look at payments for [EMAIL_1]! That is outside our current scope, so let's quickly align on timeline.`,
@@ -347,9 +367,13 @@ async function main(): Promise<void> {
         };
       };
 
-      const result = await runScopeGuardPipeline(brief, clientMessage, mockGuard);
+      const result = await runScopeGuardPipeline(
+        scopeBrief,
+        clientMessage,
+        mockGuard
+      );
 
-      assert.equal(result.overallVerdict, 'out_of_scope');
+      assert.equal(result.overallVerdict, 'unclear');
 
       const inScopeAsk = result.asks[0];
       assert.equal(inScopeAsk.askQuote?.verified, true);
@@ -361,6 +385,25 @@ async function main(): Promise<void> {
         outScopeAsk.citationVerified,
         false,
         'Fabricated citation must be marked citationVerified: false'
+      );
+      assert.equal(outScopeAsk.verdict, 'unclear');
+      assert.ok(
+        outScopeAsk.reason.endsWith(
+          ' (Citation could not be verified against the brief — please double-check.)'
+        )
+      );
+
+      const inventedLongCitation = result.asks[2];
+      assert.equal(
+        inventedLongCitation.citationVerified,
+        false,
+        'A longer invented citation containing a short real brief line must not verify'
+      );
+      assert.equal(inventedLongCitation.verdict, 'unclear');
+      assert.ok(
+        inventedLongCitation.reason.endsWith(
+          ' (Citation could not be verified against the brief — please double-check.)'
+        )
       );
 
       // Replies unmasked locally

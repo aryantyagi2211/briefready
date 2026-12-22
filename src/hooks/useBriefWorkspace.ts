@@ -1,8 +1,16 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { buildMarkdownBrief } from '@/lib/formatter';
+import {
+  clearActiveDraft,
+  loadActiveDraft,
+  saveActiveDraft,
+  saveRecentBrief,
+} from '@/lib/localHistory';
 import type { SampleRequest } from '@/lib/samples';
+import { computeReadiness } from '@/lib/readiness';
 import {
   BriefResultSchema,
   type BriefItem,
@@ -21,6 +29,8 @@ export interface ActiveQuote {
 }
 
 export interface SessionLinks {
+  editId: string;
+  clientId: string;
   editPath: string;
   clientPath: string;
   expiresAt: string;
@@ -51,15 +61,39 @@ interface ApiErrorPayload {
 }
 
 export function useBriefWorkspace() {
+  const router = useRouter();
   const [requestText, setRequestText] = useState('');
   const [workType, setWorkType] = useState<WorkTypeSelection>('auto');
   const [brief, setBrief] = useState<BriefResult | null>(null);
+  const [draftLoaded, setDraftLoaded] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeQuote, setActiveQuote] = useState<ActiveQuote | null>(null);
   const [sessionLinks, setSessionLinks] = useState<SessionLinks | null>(null);
   const [isCreatingLink, setIsCreatingLink] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      const draft = loadActiveDraft();
+      if (draft) {
+        setRequestText(draft.requestText);
+        setWorkType(draft.workType);
+        setBrief(draft.brief);
+      }
+      setDraftLoaded(true);
+    }, 0);
+    return () => window.clearTimeout(timeout);
+  }, []);
+
+  useEffect(() => {
+    if (!draftLoaded) return;
+    if (!requestText && !brief && workType === 'auto') {
+      clearActiveDraft();
+      return;
+    }
+    saveActiveDraft({ requestText, workType, brief });
+  }, [brief, draftLoaded, requestText, workType]);
 
   const analyze = useCallback(async () => {
     const trimmed = requestText.trim();
@@ -444,29 +478,59 @@ export function useBriefWorkspace() {
       }
 
       const data = (await response.json()) as Partial<SessionLinks>;
-      if (!data.editPath || !data.clientPath || !data.expiresAt) {
+      if (
+        !data.editId ||
+        !data.clientId ||
+        !data.editPath ||
+        !data.clientPath ||
+        !data.expiresAt
+      ) {
         setLinkError('Unexpected response while creating client link.');
         return;
       }
 
-      setSessionLinks({
+      const links: SessionLinks = {
+        editId: data.editId,
+        clientId: data.clientId,
         editPath: data.editPath,
         clientPath: data.clientPath,
         expiresAt: data.expiresAt,
+      };
+      setSessionLinks(links);
+      const readiness = computeReadiness(brief);
+      saveRecentBrief({
+        editId: links.editId,
+        clientId: links.clientId,
+        title:
+          brief.originalRequest.trim().split(/\r?\n/, 1)[0]?.slice(0, 100) ||
+          'Untitled brief',
+        workType: brief.workType,
+        readinessScore: readiness.score,
+        readinessStatus: readiness.status,
+        confirmedCount: readiness.confirmedCount,
+        unclearCount: readiness.unclearCount,
+        missingCount: readiness.missingCount,
+        clientConfirmedAt: null,
+        updatedAt: new Date().toISOString(),
       });
+      clearActiveDraft();
+      router.push(links.editPath);
     } catch {
       setLinkError('Network error while creating client link.');
     } finally {
       setIsCreatingLink(false);
     }
-  }, [brief]);
+  }, [brief, router]);
 
   const resetWorkspace = useCallback(() => {
     setBrief(null);
+    setRequestText('');
+    setWorkType('auto');
     setError(null);
     setActiveQuote(null);
     setSessionLinks(null);
     setLinkError(null);
+    clearActiveDraft();
   }, []);
 
   return {

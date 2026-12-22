@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
@@ -13,6 +13,8 @@ import {
   ExternalLink,
   FileJson,
   Loader2,
+  Link2,
+  RefreshCw,
   Save,
   ShieldCheck,
   Trash2,
@@ -20,6 +22,7 @@ import {
 import { BriefBuckets } from '@/components/BriefBuckets';
 import { DeliverablesAndExclusions } from '@/components/DeliverablesAndExclusions';
 import { MergeReplyPanel } from '@/components/MergeReplyPanel';
+import { MyBriefsDrawer } from '@/components/MyBriefsDrawer';
 import { QuestionsAndExportBar } from '@/components/QuestionsAndExportBar';
 import { ReadinessBar } from '@/components/ReadinessBar';
 import { ScopeGuardPanel } from '@/components/ScopeGuardPanel';
@@ -28,6 +31,7 @@ import { WorkspaceTabs, type WorkspaceTab } from '@/components/WorkspaceTabs';
 import type { ActiveQuote } from '@/hooks/useBriefWorkspace';
 import { buildMarkdownBrief } from '@/lib/formatter';
 import { computeReadiness } from '@/lib/readiness';
+import { removeRecentBrief } from '@/lib/localHistory';
 import type { BriefItem, ClientQuestion, ItemStatus } from '@/lib/schema';
 import { StoredSessionSchema, type StoredSession } from '@/lib/sessionSchema';
 
@@ -65,6 +69,14 @@ function SavedBriefPageInner() {
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState<'client' | 'edit' | null>(null);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('review');
+  const [hasUnsavedEdits, setHasUnsavedEdits] = useState(false);
+  const hasUnsavedEditsRef = useRef(false);
+  const editRevisionRef = useRef(0);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshToast, setRefreshToast] = useState<string | null>(null);
+  const [workspaceSignedIn, setWorkspaceSignedIn] = useState(false);
+  const [isLinkedToWorkspace, setIsLinkedToWorkspace] = useState(false);
+  const [isLinkingWorkspace, setIsLinkingWorkspace] = useState(false);
 
   useEffect(() => {
     if (!editId) return;
@@ -89,6 +101,8 @@ function SavedBriefPageInner() {
         const parsed = StoredSessionSchema.parse(raw);
         if (!cancelled) {
           setSession(parsed);
+          hasUnsavedEditsRef.current = false;
+          setHasUnsavedEdits(false);
         }
       } catch {
         if (!cancelled) {
@@ -106,6 +120,79 @@ function SavedBriefPageInner() {
       cancelled = true;
     };
   }, [editId]);
+
+  const handleWorkspaceStatus = useCallback(
+    (signedIn: boolean, linkedEditIds: string[]) => {
+      setWorkspaceSignedIn(signedIn);
+      setIsLinkedToWorkspace(linkedEditIds.includes(editId));
+    },
+    [editId]
+  );
+
+  const refreshStatus = useCallback(
+    async (manual = false) => {
+      if (hasUnsavedEditsRef.current) return;
+      if (manual) {
+        setIsRefreshing(true);
+        setError(null);
+      }
+      try {
+        const response = await fetch(`/api/sessions/${editId}`, {
+          cache: 'no-store',
+        });
+        if (!response.ok) {
+          throw new Error(
+            response.status === 404
+              ? 'Saved brief not found or may have been deleted.'
+              : 'Unable to refresh saved brief status.'
+          );
+        }
+        const latest = StoredSessionSchema.parse(await response.json());
+        if (hasUnsavedEditsRef.current) return;
+        if (
+          session &&
+          (latest.updatedAt !== session.updatedAt ||
+            latest.clientConfirmedAt !== session.clientConfirmedAt)
+        ) {
+          const clientConfirmed =
+            latest.clientConfirmedAt !== null &&
+            latest.clientConfirmedAt !== session.clientConfirmedAt;
+          setRefreshToast(
+            clientConfirmed
+              ? 'Client confirmed project details!'
+              : 'Client submitted answers — brief updated!'
+          );
+          window.setTimeout(() => setRefreshToast(null), 4500);
+        }
+        setSession(latest);
+      } catch (reason) {
+        setError(
+          reason instanceof Error
+            ? reason.message
+            : 'Unable to refresh saved brief status.'
+        );
+      } finally {
+        if (manual) setIsRefreshing(false);
+      }
+    },
+    [editId, session]
+  );
+
+  useEffect(() => {
+    if (!session || hasUnsavedEdits) return;
+    const poll = () => {
+      if (document.visibilityState === 'visible') void refreshStatus();
+    };
+    const interval = window.setInterval(
+      poll,
+      session.clientConfirmedAt ? 15_000 : 8_000
+    );
+    document.addEventListener('visibilitychange', poll);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', poll);
+    };
+  }, [hasUnsavedEdits, refreshStatus, session]);
 
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const clientPath = session ? `/c/${session.clientId}` : '';
@@ -125,6 +212,9 @@ function SavedBriefPageInner() {
 
   const updateBrief = useCallback(
     (updater: (prev: StoredSession['brief']) => StoredSession['brief']) => {
+      editRevisionRef.current += 1;
+      hasUnsavedEditsRef.current = true;
+      setHasUnsavedEdits(true);
       setSession((prev) =>
         prev ? { ...prev, brief: updater(prev.brief) } : prev
       );
@@ -133,8 +223,35 @@ function SavedBriefPageInner() {
     []
   );
 
+  const saveToMyBriefs = async () => {
+    setIsLinkingWorkspace(true);
+    setError(null);
+    try {
+      const response = await fetch('/api/workspace/link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ editId }),
+      });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        setError(body.error || 'Unable to save this brief to My Briefs.');
+        return;
+      }
+      setIsLinkedToWorkspace(true);
+      setSaveMessage('Saved to My Briefs');
+    } catch {
+      setError('Network error while linking this brief to My Briefs.');
+    } finally {
+      setIsLinkingWorkspace(false);
+    }
+  };
+
   const handleSave = async () => {
     if (!session) return;
+    const startRev = editRevisionRef.current;
+    const briefToSave = session.brief;
     setIsSaving(true);
     setError(null);
     setSaveMessage(null);
@@ -142,7 +259,7 @@ function SavedBriefPageInner() {
       const res = await fetch(`/api/sessions/${editId}/update`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ brief: session.brief }),
+        body: JSON.stringify({ brief: briefToSave }),
       });
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { error?: string };
@@ -150,8 +267,30 @@ function SavedBriefPageInner() {
         return;
       }
       const raw: unknown = await res.json();
-      setSession(StoredSessionSchema.parse(raw));
-      setSaveMessage('Changes saved!');
+      const savedSession = StoredSessionSchema.parse(raw);
+      if (editRevisionRef.current === startRev) {
+        setSession(savedSession);
+        hasUnsavedEditsRef.current = false;
+        setHasUnsavedEdits(false);
+        setSaveMessage('Changes saved!');
+      } else {
+        setSession((current) =>
+          current
+            ? {
+                ...current,
+                updatedAt: savedSession.updatedAt,
+                clientConfirmedAt: savedSession.clientConfirmedAt,
+                clientAnswers: savedSession.clientAnswers,
+                expiresAt: savedSession.expiresAt,
+              }
+            : savedSession
+        );
+        hasUnsavedEditsRef.current = true;
+        setHasUnsavedEdits(true);
+        setSaveMessage(
+          'Saved earlier edits — you have newer unsaved changes.'
+        );
+      }
     } catch {
       setError('Network error while saving changes.');
     } finally {
@@ -175,6 +314,7 @@ function SavedBriefPageInner() {
         setConfirmDelete(false);
         return;
       }
+      removeRecentBrief(editId);
       router.push('/');
     } catch {
       setError('Network error while deleting saved data.');
@@ -230,8 +370,12 @@ function SavedBriefPageInner() {
             </div>
           </div>
 
-          {session && (
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <MyBriefsDrawer
+              onWorkspaceStatus={handleWorkspaceStatus}
+            />
+            {session && (
+              <div className="flex flex-wrap items-center gap-2">
               {session.clientConfirmedAt ? (
                 <span className="paper-strip inline-flex items-center gap-1.5 bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900">
                   <CheckCircle2 className="h-3.5 w-3.5" />
@@ -244,13 +388,56 @@ function SavedBriefPageInner() {
                   Waiting for client
                 </span>
               )}
-            </div>
-          )}
+                <button
+                  type="button"
+                  disabled={isRefreshing || hasUnsavedEdits}
+                  onClick={() => void refreshStatus(true)}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#d6cbb8] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1e1914] transition hover:bg-[#f3ece0] disabled:opacity-50"
+                  title={
+                    hasUnsavedEdits
+                      ? 'Save local edits before refreshing from the server.'
+                      : 'Check for client answers'
+                  }
+                >
+                  {isRefreshing ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  )}
+                  Refresh Status
+                </button>
+                {workspaceSignedIn && !isLinkedToWorkspace && (
+                  <button
+                    type="button"
+                    disabled={isLinkingWorkspace}
+                    onClick={() => void saveToMyBriefs()}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-100 disabled:opacity-50"
+                  >
+                    {isLinkingWorkspace ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Link2 className="h-3.5 w-3.5" />
+                    )}
+                    Save to My Briefs
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-5 px-4 py-6 sm:px-6 print:hidden">
+        {refreshToast && (
+          <div
+            role="status"
+            className="paper-strip flex items-center gap-2 bg-emerald-100 px-4 py-2.5 text-sm font-semibold text-emerald-900"
+          >
+            <CheckCircle2 className="h-4 w-4" />
+            {refreshToast}
+          </div>
+        )}
         {isLoading && (
           <div className="paper-sheet flex items-center gap-2 p-6 text-sm text-[#574e42]">
             <Loader2 className="h-4 w-4 animate-spin text-blue-600" />

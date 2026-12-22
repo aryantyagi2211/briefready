@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { GET as getClientSessionRoute } from '../../app/api/client/[clientId]/route';
+import { POST as postClientAnswersRoute } from '../../app/api/client/[clientId]/answer/route';
 import { applyWorkTypeChecklist } from '../checklists';
 import type { BriefResult } from '../schema';
 import { SESSION_ID_REGEX } from '../sessionSchema';
@@ -122,8 +124,36 @@ async function main(): Promise<void> {
     const pub = await getPublicClientSession(created.clientId);
     assert.ok(pub);
     assert.equal('editId' in pub, false);
+    assert.equal('ownerHandleHash' in pub, false);
     assert.ok(!JSON.stringify(pub).includes(created.editId));
     assert.equal(pub.clientId, created.clientId);
+  });
+
+  await check('client GET and answer POST omit edit and workspace ownership fields', async () => {
+    const params = Promise.resolve({ clientId: created.clientId });
+    const getResponse = await getClientSessionRoute(
+      new Request(`http://localhost/api/client/${created.clientId}`),
+      { params }
+    );
+    assert.equal(getResponse.status, 200);
+    const getBody: unknown = await getResponse.json();
+    assert.ok(getBody !== null && typeof getBody === 'object');
+    assert.equal('editId' in getBody, false);
+    assert.equal('ownerHandleHash' in getBody, false);
+
+    const postResponse = await postClientAnswersRoute(
+      new Request(`http://localhost/api/client/${created.clientId}/answer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ answers: [], confirm: false }),
+      }),
+      { params }
+    );
+    assert.equal(postResponse.status, 200);
+    const postBody: unknown = await postResponse.json();
+    assert.ok(postBody !== null && typeof postBody === 'object');
+    assert.equal('editId' in postBody, false);
+    assert.equal('ownerHandleHash' in postBody, false);
   });
 
   await check('updateSessionBrief persists freelancer edits', async () => {
@@ -190,7 +220,7 @@ async function main(): Promise<void> {
     );
     assert.ok(unsureContent, 'isNotSure should keep missing item in missing');
     assert.equal(unsureContent.source, 'client_answer');
-    assert.equal(unsureContent.clientAnswer, 'Not sure');
+    assert.equal(unsureContent.clientAnswer, 'Not sure yet');
 
     // isNotSure keeps unclear item in unclear with source: 'client_answer'
     const unsureDeadline = draftSaved.brief.unclear.find((i) => i.id === 'u1');
@@ -202,6 +232,61 @@ async function main(): Promise<void> {
     const confirmed = await submitClientAnswers(created.clientId, [], true);
     assert.ok(confirmed);
     assert.ok(confirmed.clientConfirmedAt, 'clientConfirmedAt must be set');
+  });
+
+  await check('blank resubmission clears a prior client answer and reopens the item', async () => {
+    const blankSession = await createSession(brief);
+    const deadlineQuestion = blankSession.brief.questions.find(
+      (question) => question.relatedItemId === 'u1'
+    );
+    assert.ok(deadlineQuestion);
+
+    const answered = await submitClientAnswers(
+      blankSession.clientId,
+      [
+        {
+          questionId: deadlineQuestion.id,
+          value: 'Next Friday',
+          isNotSure: false,
+        },
+      ],
+      false
+    );
+    assert.ok(answered);
+    assert.ok(
+      answered.brief.confirmed.some((item) => item.id === 'u1'),
+      'The first answer should confirm the item'
+    );
+
+    const cleared = await submitClientAnswers(
+      blankSession.clientId,
+      [
+        {
+          questionId: deadlineQuestion.id,
+          value: '   ',
+          isNotSure: false,
+        },
+      ],
+      false
+    );
+    assert.ok(cleared);
+    const reopened = cleared.brief.unclear.find((item) => item.id === 'u1');
+    assert.ok(reopened, 'Clearing a prior answer should reopen the item');
+    assert.equal(reopened.clientAnswer, undefined);
+    assert.equal(
+      reopened.note,
+      'Client cleared previous answer — needs follow-up'
+    );
+    assert.equal(
+      cleared.brief.confirmed.some((item) => item.id === 'u1'),
+      false
+    );
+    assert.equal(
+      cleared.brief.missing.some((item) => item.id === 'u1'),
+      false
+    );
+
+    await deleteSessionByEditId(blankSession.editId);
   });
 
   await check('deleteSessionByEditId removes both edit and client keys immediately', async () => {

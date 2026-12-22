@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
 import { BriefResultSchema } from '@/lib/schema';
-import { createSession } from '@/lib/sessionStore';
+import { createSession, getWorkspaceByToken } from '@/lib/sessionStore';
+import { getWorkspaceTokenFromCookie } from '@/lib/workspaceAuth';
 
 const CreateSessionRequestSchema = z.object({
   brief: BriefResultSchema,
@@ -38,7 +39,13 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   try {
-    const session = await createSession(parsed.data.brief);
+    const workspace = await getWorkspaceByToken(
+      getWorkspaceTokenFromCookie(req.headers.get('cookie'))
+    );
+    const session = await createSession(
+      parsed.data.brief,
+      workspace?.handleHash ?? null
+    );
     return Response.json(
       {
         editId: session.editId,

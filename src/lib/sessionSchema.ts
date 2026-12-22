@@ -18,20 +18,23 @@ export const StoredSessionSchema = z.object({
   brief: BriefResultSchema,
   clientAnswers: z.record(z.string(), ClientAnswerEntrySchema),
   clientConfirmedAt: z.iso.datetime().nullable(),
+  ownerHandleHash: z.string().regex(/^[a-f0-9]{64}$/).nullable().optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   expiresAt: z.iso.datetime(),
 });
 export type StoredSession = z.infer<typeof StoredSessionSchema>;
 
-// Strictly omits `editId` so the client link never leaks edit/delete privileges
+// Public client sessions must not expose freelancer edit or workspace ownership data.
 export const PublicClientSessionSchema = StoredSessionSchema.omit({
   editId: true,
+  ownerHandleHash: true,
 });
 export type PublicClientSession = z.infer<typeof PublicClientSessionSchema>;
 
 export const ClientAnswerInputSchema = z.object({
   questionId: z.string().min(1),
+  itemId: z.string().min(1).optional(),
   value: z.string().max(2000),
   isNotSure: z.boolean(),
 });

@@ -1,5 +1,8 @@
 import crypto from 'node:crypto';
+import { z } from 'zod';
 import { BriefResultSchema, type BriefItem, type BriefResult, type ItemStatus } from './schema';
+import { computeReadiness, type ReadinessStatus } from './readiness';
+import { detectVagueTerms } from './detectVagueTerms';
 import {
   isValidSessionId,
   PublicClientSessionSchema,
@@ -9,10 +12,20 @@ import {
   type PublicClientSession,
   type StoredSession,
 } from './sessionSchema';
+import {
+  generateWorkspaceToken,
+  hashWorkspaceHandle,
+  hashWorkspacePin,
+  normalizeWorkspaceHandle,
+  verifyWorkspacePin,
+  WORKSPACE_TTL_SECONDS,
+} from './workspaceAuth';
 
 export const SESSION_TTL_SECONDS = 15_552_000; // 180 days
 const EDIT_KEY_PREFIX = 'briefready:edit:';
 const CLIENT_KEY_PREFIX = 'briefready:client:';
+const WORKSPACE_KEY_PREFIX = 'briefready:ws:';
+const WORKSPACE_TOKEN_KEY_PREFIX = 'briefready:wstoken:';
 
 interface MemoryEntry {
   value: string;
@@ -23,6 +36,38 @@ interface GlobalSessionState {
   __briefreadyMemoryStore?: Map<string, MemoryEntry>;
   __briefreadyMemoryWarned?: boolean;
 }
+
+export interface WorkspaceAccount {
+  handle: string;
+  handleHash: string;
+  saltHash: string;
+  editIds: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BriefSummary {
+  editId: string;
+  clientId: string;
+  title: string;
+  workType: BriefResult['workType'];
+  readinessScore: number;
+  readinessStatus: ReadinessStatus;
+  confirmedCount: number;
+  unclearCount: number;
+  missingCount: number;
+  clientConfirmedAt: string | null;
+  updatedAt: string;
+}
+
+const WorkspaceAccountSchema = z.object({
+  handle: z.string().min(3).max(100),
+  handleHash: z.string().regex(/^[a-f0-9]{64}$/),
+  saltHash: z.string().regex(/^[a-f0-9]{32}:[a-f0-9]{128}$/),
+  editIds: z.array(z.string().regex(/^[a-f0-9]{32}$/)),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
 
 const globalState = globalThis as typeof globalThis & GlobalSessionState;
 
@@ -86,6 +131,36 @@ async function kvSet(key: string, value: string, ttlSec: number): Promise<void> 
   });
 }
 
+async function kvSetIfAbsent(
+  key: string,
+  value: string,
+  ttlSec: number
+): Promise<boolean> {
+  const upstash = getUpstashConfig();
+  if (upstash) {
+    const result = await upstashCommand<string | null>(upstash, [
+      'SET',
+      key,
+      value,
+      'EX',
+      String(ttlSec),
+      'NX',
+    ]);
+    return result === 'OK';
+  }
+
+  const store = getMemoryStore();
+  const existing = store.get(key);
+  if (existing && Date.now() <= existing.expiresAtMs) {
+    return false;
+  }
+  store.set(key, {
+    value,
+    expiresAtMs: Date.now() + ttlSec * 1000,
+  });
+  return true;
+}
+
 async function kvGet(key: string): Promise<string | null> {
   const upstash = getUpstashConfig();
   if (upstash) {
@@ -129,8 +204,13 @@ function generateId(): string {
 }
 
 function toPublicSession(session: StoredSession): PublicClientSession {
-  const { editId: omittedEditId, ...publicData } = session;
+  const {
+    editId: omittedEditId,
+    ownerHandleHash: omittedOwnerHandleHash,
+    ...publicData
+  } = session;
   void omittedEditId;
+  void omittedOwnerHandleHash;
   return PublicClientSessionSchema.parse(publicData);
 }
 
@@ -144,7 +224,116 @@ function parseStoredSession(raw: string | null): StoredSession | null {
   }
 }
 
-export async function createSession(brief: BriefResult): Promise<StoredSession> {
+function workspaceKey(handleHash: string): string {
+  return `${WORKSPACE_KEY_PREFIX}${handleHash}`;
+}
+
+function parseWorkspaceAccount(raw: string | null): WorkspaceAccount | null {
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    const result = WorkspaceAccountSchema.safeParse(parsed);
+    return result.success ? result.data : null;
+  } catch {
+    return null;
+  }
+}
+
+async function getWorkspaceByHandleHash(
+  handleHash: string
+): Promise<WorkspaceAccount | null> {
+  return parseWorkspaceAccount(await kvGet(workspaceKey(handleHash)));
+}
+
+async function saveWorkspace(account: WorkspaceAccount): Promise<void> {
+  await kvSet(workspaceKey(account.handleHash), JSON.stringify(account), WORKSPACE_TTL_SECONDS);
+}
+
+export async function getWorkspaceByHandle(
+  handle: string
+): Promise<WorkspaceAccount | null> {
+  const normalized = normalizeWorkspaceHandle(handle);
+  if (!normalized) return null;
+  const account = await getWorkspaceByHandleHash(hashWorkspaceHandle(normalized));
+  return account?.handle === normalized ? account : null;
+}
+
+export async function createWorkspaceAccount(
+  handle: string,
+  pin: string
+): Promise<WorkspaceAccount | null> {
+  const normalized = normalizeWorkspaceHandle(handle);
+  if (!normalized || pin.length < 4 || pin.length > 24) return null;
+  const handleHash = hashWorkspaceHandle(normalized);
+  const now = new Date().toISOString();
+  const account: WorkspaceAccount = {
+    handle: normalized,
+    handleHash,
+    saltHash: hashWorkspacePin(pin),
+    editIds: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+  const created = await kvSetIfAbsent(
+    workspaceKey(handleHash),
+    JSON.stringify(account),
+    WORKSPACE_TTL_SECONDS
+  );
+  return created ? account : null;
+}
+
+export async function verifyWorkspaceCredentials(
+  handle: string,
+  pin: string
+): Promise<WorkspaceAccount | null> {
+  const account = await getWorkspaceByHandle(handle);
+  if (!account || !verifyWorkspacePin(pin, account.saltHash)) return null;
+  return account;
+}
+
+export async function issueWorkspaceToken(handleHash: string): Promise<string> {
+  const token = generateWorkspaceToken();
+  await kvSet(
+    `${WORKSPACE_TOKEN_KEY_PREFIX}${token}`,
+    handleHash,
+    WORKSPACE_TTL_SECONDS
+  );
+  return token;
+}
+
+export async function getWorkspaceByToken(
+  token: string | null
+): Promise<WorkspaceAccount | null> {
+  if (!token || !/^[a-f0-9]{32}$/.test(token)) return null;
+  const handleHash = await kvGet(`${WORKSPACE_TOKEN_KEY_PREFIX}${token}`);
+  if (!handleHash || !/^[a-f0-9]{64}$/.test(handleHash)) return null;
+  const account = await getWorkspaceByHandleHash(handleHash);
+  return account?.handleHash === handleHash ? account : null;
+}
+
+export async function revokeWorkspaceToken(token: string | null): Promise<void> {
+  if (token && /^[a-f0-9]{32}$/.test(token)) {
+    await kvDel(`${WORKSPACE_TOKEN_KEY_PREFIX}${token}`);
+  }
+}
+
+async function addEditIdToWorkspace(
+  handleHash: string,
+  editId: string
+): Promise<void> {
+  const account = await getWorkspaceByHandleHash(handleHash);
+  if (!account) return;
+  if (!account.editIds.includes(editId)) {
+    account.editIds.push(editId);
+  }
+  account.updatedAt = new Date().toISOString();
+  await saveWorkspace(account);
+}
+
+export async function createSession(
+  brief: BriefResult,
+  ownerHandleHash?: string | null
+): Promise<StoredSession> {
   const validatedBrief = BriefResultSchema.parse(brief);
   const editId = generateId();
   let clientId = generateId();
@@ -162,6 +351,7 @@ export async function createSession(brief: BriefResult): Promise<StoredSession> 
     brief: validatedBrief,
     clientAnswers: {},
     clientConfirmedAt: null,
+    ownerHandleHash: ownerHandleHash ?? null,
     createdAt: nowIso,
     updatedAt: nowIso,
     expiresAt: expiresIso,
@@ -176,6 +366,9 @@ export async function createSession(brief: BriefResult): Promise<StoredSession> 
     kvSet(`${CLIENT_KEY_PREFIX}${clientId}`, editId, SESSION_TTL_SECONDS),
   ]);
 
+  if (ownerHandleHash) {
+    await addEditIdToWorkspace(ownerHandleHash, editId);
+  }
   return session;
 }
 
@@ -247,54 +440,25 @@ export async function updateSessionBrief(
   return updated;
 }
 
-function applyAnswerToBuckets(
+function replaceItemInBuckets(
   brief: BriefResult,
-  relatedItemId: string,
-  answerText: string,
-  promoteToConfirmed: boolean,
-  nowIso: string
+  itemId: string,
+  updatedItem: BriefItem
 ): BriefResult {
   const statuses: ItemStatus[] = ['confirmed', 'unclear', 'missing'];
-  let foundStatus: ItemStatus | null = null;
-  let foundItem: BriefItem | null = null;
+  const found = statuses.some((status) =>
+    brief[status].some((item) => item.id === itemId)
+  );
+  if (!found) return brief;
 
-  for (const status of statuses) {
-    const match = brief[status].find((item) => item.id === relatedItemId);
-    if (match) {
-      foundStatus = status;
-      foundItem = match;
-      break;
-    }
-  }
-
-  if (!foundStatus || !foundItem) {
-    return brief;
-  }
-
-  const targetStatus: ItemStatus = promoteToConfirmed ? 'confirmed' : foundStatus;
-
-  const updatedItem: BriefItem = {
-    ...foundItem,
-    status: targetStatus,
-    clientAnswer: answerText,
-    source: 'client_answer',
-    updatedAt: nowIso,
-  };
-
-  if (targetStatus === foundStatus) {
-    return {
-      ...brief,
-      [foundStatus]: brief[foundStatus].map((item) =>
-        item.id === relatedItemId ? updatedItem : item
-      ),
-    };
-  }
-
-  return {
+  const next = {
     ...brief,
-    [foundStatus]: brief[foundStatus].filter((item) => item.id !== relatedItemId),
-    [targetStatus]: [...brief[targetStatus], updatedItem],
+    confirmed: brief.confirmed.filter((item) => item.id !== itemId),
+    unclear: brief.unclear.filter((item) => item.id !== itemId),
+    missing: brief.missing.filter((item) => item.id !== itemId),
   };
+  next[updatedItem.status] = [...next[updatedItem.status], updatedItem];
+  return next;
 }
 
 export async function submitClientAnswers(
@@ -333,32 +497,66 @@ export async function submitClientAnswers(
     const isClearAnswer = !ans.isNotSure && trimmedValue.length > 0;
 
     nextAnswers[ans.questionId] = {
-      itemId: question.relatedItemId,
+      itemId: question.relatedItemId ?? ans.itemId,
       questionId: ans.questionId,
       value: trimmedValue,
       isNotSure: ans.isNotSure,
       answeredAt: nowIso,
     };
 
-    if (question.relatedItemId) {
-      const displayAnswer = ans.isNotSure
-        ? trimmedValue
-          ? `Not sure — ${trimmedValue}`
-          : 'Not sure'
-        : trimmedValue;
+    const itemId = question.relatedItemId ?? ans.itemId;
+    if (itemId) {
+      const item = (['confirmed', 'unclear', 'missing'] as const)
+        .flatMap((status) => nextBrief[status])
+        .find((candidate) => candidate.id === itemId);
+      if (!item) continue;
 
-      if (displayAnswer) {
-        nextBrief = applyAnswerToBuckets(
-          nextBrief,
-          question.relatedItemId,
-          displayAnswer,
-          isClearAnswer,
-          nowIso
-        );
+      if (ans.isNotSure) {
+        const targetStatus: ItemStatus =
+          item.status === 'missing' ? 'missing' : 'unclear';
+        nextBrief = replaceItemInBuckets(nextBrief, itemId, {
+          ...item,
+          status: targetStatus,
+          clientAnswer: 'Not sure yet',
+          source: 'client_answer',
+          note: 'Client marked: Not sure yet — needs follow-up',
+          updatedAt: nowIso,
+        });
+      } else if (isClearAnswer) {
+        const vagueTerms = detectVagueTerms(trimmedValue);
+        const vagueNote = vagueTerms.length
+          ? `Client answered (contains vague term '${vagueTerms[0].term}' — consider confirming specifics).`
+          : null;
+        const note = vagueNote
+          ? [item.note, vagueNote].filter((part) => part.trim()).join(' ')
+          : item.note;
+        const updatedItem: BriefItem = {
+          ...item,
+          status: 'confirmed',
+          clientAnswer: trimmedValue,
+          source: 'client_answer',
+          note,
+          updatedAt: nowIso,
+        };
+        nextBrief = replaceItemInBuckets(nextBrief, itemId, updatedItem);
+      } else if (
+        trimmedValue.length === 0 &&
+        item.source === 'client_answer'
+      ) {
+        const updatedItem: BriefItem = {
+          ...item,
+          status: 'unclear',
+          note: 'Client cleared previous answer — needs follow-up',
+          updatedAt: nowIso,
+        };
+        delete updatedItem.clientAnswer;
+        nextBrief = replaceItemInBuckets(nextBrief, itemId, updatedItem);
       }
     }
   }
 
+  nextBrief = BriefResultSchema.parse(nextBrief);
+  computeReadiness(nextBrief);
   const updated: StoredSession = StoredSessionSchema.parse({
     ...existing,
     brief: nextBrief,
@@ -401,5 +599,67 @@ export async function deleteSessionByEditId(editId: string): Promise<boolean> {
     `${EDIT_KEY_PREFIX}${session.editId}`,
     `${CLIENT_KEY_PREFIX}${session.clientId}`
   );
+  if (session.ownerHandleHash) {
+    const account = await getWorkspaceByHandleHash(session.ownerHandleHash);
+    if (account) {
+      account.editIds = account.editIds.filter((linkedId) => linkedId !== editId);
+      account.updatedAt = new Date().toISOString();
+      await saveWorkspace(account);
+    }
+  }
   return true;
+}
+
+export async function linkWorkspaceEditId(
+  handleHash: string,
+  editId: string
+): Promise<'linked' | 'not_found' | 'owned_elsewhere'> {
+  const [account, session] = await Promise.all([
+    getWorkspaceByHandleHash(handleHash),
+    getSessionByEditId(editId),
+  ]);
+  if (!account || !session) return 'not_found';
+  if (session.ownerHandleHash && session.ownerHandleHash !== handleHash) {
+    return 'owned_elsewhere';
+  }
+
+  session.ownerHandleHash = handleHash;
+  await kvSet(
+    `${EDIT_KEY_PREFIX}${session.editId}`,
+    JSON.stringify(session),
+    SESSION_TTL_SECONDS
+  );
+  await addEditIdToWorkspace(handleHash, editId);
+  return 'linked';
+}
+
+export async function getWorkspaceBriefSummaries(
+  account: WorkspaceAccount
+): Promise<BriefSummary[]> {
+  const summaries = await Promise.all(
+    account.editIds.map(async (editId): Promise<BriefSummary | null> => {
+      const session = await getSessionByEditId(editId);
+      if (!session || session.ownerHandleHash !== account.handleHash) return null;
+      const readiness = computeReadiness(session.brief);
+      const title =
+        session.brief.originalRequest.trim().split(/\r?\n/, 1)[0]?.slice(0, 100) ||
+        'Untitled brief';
+      return {
+        editId: session.editId,
+        clientId: session.clientId,
+        title,
+        workType: session.brief.workType,
+        readinessScore: readiness.score,
+        readinessStatus: readiness.status,
+        confirmedCount: readiness.confirmedCount,
+        unclearCount: readiness.unclearCount,
+        missingCount: readiness.missingCount,
+        clientConfirmedAt: session.clientConfirmedAt,
+        updatedAt: session.updatedAt,
+      };
+    })
+  );
+  return summaries
+    .filter((summary): summary is BriefSummary => summary !== null)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }

@@ -13,6 +13,7 @@ import {
 import { BriefBuckets } from '@/components/BriefBuckets';
 import { DeliverablesAndExclusions } from '@/components/DeliverablesAndExclusions';
 import { IntakePanel } from '@/components/IntakePanel';
+import { MyBriefsDrawer } from '@/components/MyBriefsDrawer';
 import { QuestionsAndExportBar } from '@/components/QuestionsAndExportBar';
 import { MergeReplyPanel } from '@/components/MergeReplyPanel';
 import { ReadinessBar } from '@/components/ReadinessBar';
@@ -59,6 +60,7 @@ export default function HomePage() {
           </div>
 
           <div className="flex items-center gap-3">
+            <MyBriefsDrawer />
             <span className="paper-sheet-shadow-sm rotate-1">
               <span className="paper-strip inline-flex items-center gap-1.5 bg-emerald-100 px-3 py-1.5 text-xs font-semibold text-emerald-900">
                 <ShieldCheck className="h-4 w-4" />
@@ -91,6 +93,7 @@ export default function HomePage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <MyBriefsDrawer />
               <button
                 type="button"
                 onClick={resetWorkspace}

@@ -201,7 +201,7 @@ function verifyCitation(
   }
 
   const normalizedCite = normalizeForCitation(citedLine);
-  if (!normalizedCite) {
+  if (normalizedCite.length < 4) {
     return false;
   }
 
@@ -209,11 +209,7 @@ function verifyCitation(
   return candidateLines.some((line) => {
     const normalizedLine = normalizeForCitation(line);
     if (!normalizedLine) return false;
-    return (
-      normalizedLine === normalizedCite ||
-      normalizedLine.includes(normalizedCite) ||
-      normalizedCite.includes(normalizedLine)
-    );
+    return normalizedLine.includes(normalizedCite);
   });
 }
 
@@ -277,16 +273,26 @@ export async function runScopeGuardPipeline(
       unmaskedCitedLine,
       ask.citedSource
     );
+    const citationWarning =
+      ' (Citation could not be verified against the brief — please double-check.)';
+    const verdict =
+      !citationVerified &&
+      (ask.verdict === 'in_scope' || ask.verdict === 'out_of_scope')
+        ? 'unclear'
+        : ask.verdict;
 
     return {
       id: `scope-ask-${idx + 1}`,
       ask: unmaskedAsk,
       askQuote,
-      verdict: ask.verdict,
+      verdict,
       citedLine: unmaskedCitedLine,
       citedSource: ask.citedSource,
       citationVerified,
-      reason: unmaskedReason,
+      reason:
+        verdict === 'unclear' && ask.verdict !== 'unclear' && !citationVerified
+          ? `${unmaskedReason}${citationWarning}`
+          : unmaskedReason,
     };
   });
 
