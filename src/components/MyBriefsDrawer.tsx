@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { CheckCircle2, Clock, FolderOpen, Loader2, RefreshCw, X } from 'lucide-react';
 import {
@@ -208,9 +209,11 @@ export function MyBriefsDrawer({ onWorkspaceStatus }: MyBriefsDrawerProps) {
         My Briefs
       </button>
 
-      {isOpen && (
+      {isOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1e1914]/35 p-4"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#1e1914]/35 p-4"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setIsOpen(false);
           }}
@@ -219,7 +222,7 @@ export function MyBriefsDrawer({ onWorkspaceStatus }: MyBriefsDrawerProps) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="my-briefs-title"
-            className="relative max-h-[85vh] w-full max-w-lg overflow-y-auto paper-sheet-shadow"
+            className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto paper-sheet-shadow"
           >
             <span aria-hidden="true" className="paper-tape absolute -top-2 left-10 z-10 h-4 w-20 -rotate-2" />
             <div className="paper-sheet space-y-4 p-5 sm:p-6">
@@ -354,7 +357,8 @@ export function MyBriefsDrawer({ onWorkspaceStatus }: MyBriefsDrawerProps) {
               )}
             </div>
           </section>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

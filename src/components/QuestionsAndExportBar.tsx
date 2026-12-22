@@ -63,6 +63,31 @@ const PRIORITY_BADGES: Record<
   },
 };
 
+async function copyTextToClipboard(text: string): Promise<void> {
+  try {
+    if (!navigator.clipboard?.writeText) {
+      throw new Error('Clipboard API unavailable');
+    }
+    await navigator.clipboard.writeText(text);
+    return;
+  } catch {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.left = '-9999px';
+    document.body.appendChild(textarea);
+    let copied = false;
+    try {
+      textarea.select();
+      copied = document.execCommand('copy');
+    } finally {
+      textarea.remove();
+    }
+    if (!copied) throw new Error('Clipboard copy was blocked');
+  }
+}
+
 export function QuestionsAndExportBar({
   brief,
   onUpdateQuestion,
@@ -84,6 +109,7 @@ export function QuestionsAndExportBar({
   const [copiedTarget, setCopiedTarget] = useState<
     'whatsapp' | 'markdown' | 'clientLink' | 'editLink' | null
   >(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
 
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
 
@@ -103,31 +129,35 @@ export function QuestionsAndExportBar({
     target: 'clientLink' | 'editLink',
     text: string
   ) => {
+    setCopyError(null);
     try {
-      await navigator.clipboard.writeText(text);
+      await copyTextToClipboard(text);
       setCopiedTarget(target);
       setTimeout(() => {
         setCopiedTarget((current) => (current === target ? null : current));
       }, 2000);
     } catch {
       setCopiedTarget(null);
+      setCopyError('Unable to copy. Please select and copy the text manually.');
     }
   };
 
   const handleCopy = async (target: 'whatsapp' | 'markdown') => {
+    setCopyError(null);
     const text =
       target === 'whatsapp'
         ? buildWhatsAppQuestions(brief)
         : buildMarkdownBrief(brief);
 
     try {
-      await navigator.clipboard.writeText(text);
+      await copyTextToClipboard(text);
       setCopiedTarget(target);
       setTimeout(() => {
         setCopiedTarget((current) => (current === target ? null : current));
       }, 2000);
     } catch {
       setCopiedTarget(null);
+      setCopyError('Unable to copy. Please select and copy the text manually.');
     }
   };
 
@@ -267,6 +297,11 @@ export function QuestionsAndExportBar({
             </span>
           )}
         </div>
+        {copyError && (
+          <p role="alert" className="mb-3 text-xs text-rose-800">
+            {copyError}
+          </p>
+        )}
 
         {/* Prominent WhatsApp & Markdown copy buttons */}
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">

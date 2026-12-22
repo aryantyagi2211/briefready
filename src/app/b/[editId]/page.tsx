@@ -31,7 +31,7 @@ import { WorkspaceTabs, type WorkspaceTab } from '@/components/WorkspaceTabs';
 import type { ActiveQuote } from '@/hooks/useBriefWorkspace';
 import { buildMarkdownBrief } from '@/lib/formatter';
 import { computeReadiness } from '@/lib/readiness';
-import { removeRecentBrief } from '@/lib/localHistory';
+import { removeRecentBrief, saveRecentBrief } from '@/lib/localHistory';
 import type { BriefItem, ClientQuestion, ItemStatus } from '@/lib/schema';
 import { StoredSessionSchema, type StoredSession } from '@/lib/sessionSchema';
 
@@ -149,6 +149,28 @@ function SavedBriefPageInner() {
         }
         const latest = StoredSessionSchema.parse(await response.json());
         if (hasUnsavedEditsRef.current) return;
+        const sessionChanged =
+          !session ||
+          latest.updatedAt !== session.updatedAt ||
+          latest.clientConfirmedAt !== session.clientConfirmedAt;
+        if (sessionChanged) {
+          const readiness = computeReadiness(latest.brief);
+          saveRecentBrief({
+            editId: latest.editId,
+            clientId: latest.clientId,
+            title:
+              latest.brief.originalRequest.trim().split(/\r?\n/, 1)[0]?.slice(0, 100) ||
+              'Untitled brief',
+            workType: latest.brief.workType,
+            readinessScore: readiness.score,
+            readinessStatus: readiness.status,
+            confirmedCount: readiness.confirmedCount,
+            unclearCount: readiness.unclearCount,
+            missingCount: readiness.missingCount,
+            clientConfirmedAt: latest.clientConfirmedAt,
+            updatedAt: latest.updatedAt,
+          });
+        }
         if (
           session &&
           (latest.updatedAt !== session.updatedAt ||

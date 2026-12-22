@@ -2,6 +2,7 @@ import { applyWorkTypeChecklist } from './checklists';
 import { detectVagueTerms } from './detectVagueTerms';
 import { proposeBrief, type ProposeBriefResult } from './llm';
 import { maskPII, unmaskPII } from './maskPII';
+import { findQuestionItemMatch } from './questionItemMatcher';
 import {
   BriefResultSchema,
   type BriefItem,
@@ -117,12 +118,18 @@ export async function runBriefPipeline(
     })
   );
 
-  const questions: ClientQuestion[] = proposal.questions.map((q, idx) => ({
-    id: `q-llm-${idx + 1}`,
-    priority: q.priority,
-    question: unmaskPII(q.question.trim(), tokenMap),
-    options: q.options?.map((opt) => unmaskPII(opt.trim(), tokenMap)),
-  }));
+  const openItems = [...proposedUnclear, ...proposedMissing];
+  const questions: ClientQuestion[] = proposal.questions.map((q, idx) => {
+    const question = unmaskPII(q.question.trim(), tokenMap);
+    const relatedItem = findQuestionItemMatch(question, openItems);
+    return {
+      id: `q-llm-${idx + 1}`,
+      priority: q.priority,
+      question,
+      ...(relatedItem ? { relatedItemId: relatedItem.id } : {}),
+      options: q.options?.map((opt) => unmaskPII(opt.trim(), tokenMap)),
+    };
+  });
 
   // 4. Verify quotes against the ORIGINAL raw request (hallucinated confirmed quotes downgrade to unclear)
   const { verifiedItems, verifiedCount, droppedCount } = verifyBriefItems(
@@ -171,7 +178,18 @@ export async function runBriefPipeline(
   };
 
   const withChecklist = applyWorkTypeChecklist(draftBrief);
+  const finalOpenItems = [...withChecklist.unclear, ...withChecklist.missing];
+  const linkedQuestions = withChecklist.questions.map((question) => {
+    if (question.relatedItemId) return question;
+    const relatedItem = findQuestionItemMatch(question.question, finalOpenItems);
+    return relatedItem
+      ? { ...question, relatedItemId: relatedItem.id }
+      : question;
+  });
 
   // 9. Strict final schema validation before returning
-  return BriefResultSchema.parse(withChecklist);
+  return BriefResultSchema.parse({
+    ...withChecklist,
+    questions: linkedQuestions,
+  });
 }

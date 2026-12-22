@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { BriefResultSchema, type BriefItem, type BriefResult, type ItemStatus } from './schema';
 import { computeReadiness, type ReadinessStatus } from './readiness';
 import { detectVagueTerms } from './detectVagueTerms';
+import { findQuestionItemMatch } from './questionItemMatcher';
 import {
   isValidSessionId,
   PublicClientSessionSchema,
@@ -495,63 +496,120 @@ export async function submitClientAnswers(
 
     const trimmedValue = ans.value.trim();
     const isClearAnswer = !ans.isNotSure && trimmedValue.length > 0;
+    const itemBuckets = ['confirmed', 'unclear', 'missing'] as const;
+    const findItemById = (id: string | undefined) =>
+      id
+        ? itemBuckets
+            .flatMap((status) => nextBrief[status])
+            .find((candidate) => candidate.id === id)
+        : undefined;
+    const priorAnswer = nextAnswers[ans.questionId];
+    let item =
+      [question.relatedItemId, ans.itemId, priorAnswer?.itemId]
+        .map(findItemById)
+        .find((candidate): candidate is BriefItem => candidate !== undefined) ??
+      findQuestionItemMatch(question.question, [
+        ...nextBrief.unclear,
+        ...nextBrief.missing,
+      ]);
 
+    if (!item && trimmedValue.length === 0 && !ans.isNotSure) {
+      item = findQuestionItemMatch(
+        question.question,
+        nextBrief.confirmed.filter(
+          (candidate) => candidate.source === 'client_answer'
+        )
+      );
+    }
+
+    if (!item && isClearAnswer) {
+      const vagueTerms = detectVagueTerms(trimmedValue);
+      const vagueNote = vagueTerms.length
+        ? ` Client answered (contains vague term '${vagueTerms[0].term}' — consider confirming specifics).`
+        : '';
+      item = {
+        id: `client_${question.id}`,
+        category: 'other',
+        label: question.question,
+        status: 'confirmed',
+        clientAnswer: trimmedValue,
+        source: 'client_answer',
+        quote: null,
+        note: `Added from client answer${vagueNote}`,
+        updatedAt: nowIso,
+      };
+      nextBrief = {
+        ...nextBrief,
+        confirmed: [
+          ...nextBrief.confirmed.filter((candidate) => candidate.id !== item?.id),
+          item,
+        ],
+      };
+    }
+
+    const itemId = item?.id;
     nextAnswers[ans.questionId] = {
-      itemId: question.relatedItemId ?? ans.itemId,
+      ...(itemId ? { itemId } : {}),
       questionId: ans.questionId,
       value: trimmedValue,
       isNotSure: ans.isNotSure,
       answeredAt: nowIso,
     };
 
-    const itemId = question.relatedItemId ?? ans.itemId;
-    if (itemId) {
-      const item = (['confirmed', 'unclear', 'missing'] as const)
-        .flatMap((status) => nextBrief[status])
-        .find((candidate) => candidate.id === itemId);
-      if (!item) continue;
+    if (item && !question.relatedItemId) {
+      const resolvedItemId = item.id;
+      nextBrief = {
+        ...nextBrief,
+        questions: nextBrief.questions.map((candidate) =>
+          candidate.id === question.id
+            ? { ...candidate, relatedItemId: resolvedItemId }
+            : candidate
+        ),
+      };
+    }
 
-      if (ans.isNotSure) {
-        const targetStatus: ItemStatus =
-          item.status === 'missing' ? 'missing' : 'unclear';
-        nextBrief = replaceItemInBuckets(nextBrief, itemId, {
-          ...item,
-          status: targetStatus,
-          clientAnswer: 'Not sure yet',
-          source: 'client_answer',
-          note: 'Client marked: Not sure yet — needs follow-up',
-          updatedAt: nowIso,
-        });
-      } else if (isClearAnswer) {
-        const vagueTerms = detectVagueTerms(trimmedValue);
-        const vagueNote = vagueTerms.length
-          ? `Client answered (contains vague term '${vagueTerms[0].term}' — consider confirming specifics).`
-          : null;
-        const note = vagueNote
+    if (!item) continue;
+
+    if (ans.isNotSure) {
+      const targetStatus: ItemStatus =
+        item.status === 'missing' ? 'missing' : 'unclear';
+      nextBrief = replaceItemInBuckets(nextBrief, item.id, {
+        ...item,
+        status: targetStatus,
+        clientAnswer: 'Not sure yet',
+        source: 'client_answer',
+        note: 'Client marked: Not sure yet — needs follow-up',
+        updatedAt: nowIso,
+      });
+    } else if (isClearAnswer) {
+      const vagueTerms = detectVagueTerms(trimmedValue);
+      const vagueNote = vagueTerms.length
+        ? `Client answered (contains vague term '${vagueTerms[0].term}' — consider confirming specifics).`
+        : null;
+      const note =
+        vagueNote && !item.note.includes(vagueNote)
           ? [item.note, vagueNote].filter((part) => part.trim()).join(' ')
           : item.note;
-        const updatedItem: BriefItem = {
-          ...item,
-          status: 'confirmed',
-          clientAnswer: trimmedValue,
-          source: 'client_answer',
-          note,
-          updatedAt: nowIso,
-        };
-        nextBrief = replaceItemInBuckets(nextBrief, itemId, updatedItem);
-      } else if (
-        trimmedValue.length === 0 &&
-        item.source === 'client_answer'
-      ) {
-        const updatedItem: BriefItem = {
-          ...item,
-          status: 'unclear',
-          note: 'Client cleared previous answer — needs follow-up',
-          updatedAt: nowIso,
-        };
-        delete updatedItem.clientAnswer;
-        nextBrief = replaceItemInBuckets(nextBrief, itemId, updatedItem);
-      }
+      nextBrief = replaceItemInBuckets(nextBrief, item.id, {
+        ...item,
+        status: 'confirmed',
+        clientAnswer: trimmedValue,
+        source: 'client_answer',
+        note,
+        updatedAt: nowIso,
+      });
+    } else if (
+      trimmedValue.length === 0 &&
+      item.source === 'client_answer'
+    ) {
+      const updatedItem: BriefItem = {
+        ...item,
+        status: 'unclear',
+        note: 'Client cleared previous answer — needs follow-up',
+        updatedAt: nowIso,
+      };
+      delete updatedItem.clientAnswer;
+      nextBrief = replaceItemInBuckets(nextBrief, item.id, updatedItem);
     }
   }
 

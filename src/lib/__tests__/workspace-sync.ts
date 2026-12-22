@@ -88,6 +88,19 @@ function makeBrief(): BriefResult {
   });
 }
 
+function makeUnlinkedBrief(
+  questions: BriefResult['questions'],
+  unclear: BriefItem[],
+  missing: BriefItem[]
+): BriefResult {
+  return BriefResultSchema.parse({
+    ...makeBrief(),
+    unclear,
+    missing,
+    questions,
+  });
+}
+
 async function main(): Promise<void> {
   delete process.env.UPSTASH_REDIS_REST_URL;
   delete process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -198,8 +211,146 @@ async function main(): Promise<void> {
     assert.ok(confirmed.updatedAt);
   });
 
+  const unlinkedSession = await createSession(
+    makeUnlinkedBrief(
+      [
+        {
+          id: 'q-launch-unlinked',
+          priority: 1,
+          question: 'When should the launch happen?',
+        },
+        {
+          id: 'q-features-unlinked',
+          priority: 2,
+          question: 'Which WhatsApp features should be included?',
+        },
+      ],
+      [makeItem('deadline-item', 'deadline', 'unclear')],
+      [makeItem('features-item', 'features', 'missing')]
+    )
+  );
+  await check('unlinked questions match open items, confirm answers, flag vague terms, and raise readiness', async () => {
+    const beforeScore = computeReadiness(unlinkedSession.brief).score;
+    const saved = await submitClientAnswers(
+      unlinkedSession.clientId,
+      [
+        {
+          questionId: 'q-launch-unlinked',
+          value: 'Launch soon',
+          isNotSure: false,
+        },
+        {
+          questionId: 'q-features-unlinked',
+          value: '',
+          isNotSure: true,
+        },
+      ],
+      false
+    );
+
+    assert.ok(saved);
+    const parsedBrief = BriefResultSchema.parse(saved.brief);
+    const launch = parsedBrief.confirmed.find(
+      (item) => item.id === 'deadline-item'
+    );
+    const features = parsedBrief.missing.find(
+      (item) => item.id === 'features-item'
+    );
+    assert.equal(launch?.clientAnswer, 'Launch soon');
+    assert.match(launch?.note ?? '', /vague term 'soon'/);
+    assert.equal(features?.clientAnswer, 'Not sure yet');
+    assert.equal(
+      features?.note,
+      'Client marked: Not sure yet — needs follow-up'
+    );
+    assert.equal(saved.clientAnswers['q-launch-unlinked']?.itemId, 'deadline-item');
+    assert.equal(saved.clientAnswers['q-features-unlinked']?.itemId, 'features-item');
+    assert.equal(
+      parsedBrief.questions.find((question) => question.id === 'q-launch-unlinked')
+        ?.relatedItemId,
+      'deadline-item'
+    );
+    assert.ok(computeReadiness(parsedBrief).score > beforeScore);
+  });
+
+  const syntheticSession = await createSession(
+    makeUnlinkedBrief(
+      [
+        {
+          id: 'q-format-unlinked',
+          priority: 2,
+          question: 'What exact file format do you need?',
+        },
+      ],
+      [makeItem('other-deadline', 'deadline', 'unclear')],
+      []
+    )
+  );
+  await check('unmatched clear answers create confirmed items and blank resubmissions reopen them', async () => {
+    const beforeScore = computeReadiness(syntheticSession.brief).score;
+    const answered = await submitClientAnswers(
+      syntheticSession.clientId,
+      [
+        {
+          questionId: 'q-format-unlinked',
+          value: 'PDF and editable source files',
+          isNotSure: false,
+        },
+      ],
+      false
+    );
+
+    assert.ok(answered);
+    const answerItemId = 'client_q-format-unlinked';
+    const created = answered.brief.confirmed.find(
+      (item) => item.id === answerItemId
+    );
+    assert.equal(created?.label, 'What exact file format do you need?');
+    assert.equal(created?.clientAnswer, 'PDF and editable source files');
+    assert.equal(created?.source, 'client_answer');
+    assert.equal(created?.quote, null);
+    assert.equal(created?.note, 'Added from client answer');
+    assert.equal(
+      answered.clientAnswers['q-format-unlinked']?.itemId,
+      answerItemId
+    );
+    assert.equal(
+      answered.brief.questions[0]?.relatedItemId,
+      answerItemId
+    );
+    assert.ok(computeReadiness(answered.brief).score > beforeScore);
+
+    const reopened = await submitClientAnswers(
+      syntheticSession.clientId,
+      [
+        {
+          questionId: 'q-format-unlinked',
+          value: '  ',
+          isNotSure: false,
+        },
+      ],
+      false
+    );
+    assert.ok(reopened);
+    const reopenedItem = reopened.brief.unclear.find(
+      (item) => item.id === answerItemId
+    );
+    assert.equal(reopenedItem?.clientAnswer, undefined);
+    assert.equal(
+      reopenedItem?.note,
+      'Client cleared previous answer — needs follow-up'
+    );
+    assert.ok(!reopened.brief.confirmed.some((item) => item.id === answerItemId));
+    assert.equal(
+      reopened.clientAnswers['q-format-unlinked']?.itemId,
+      answerItemId
+    );
+  });
+
   await deleteSessionByEditId(ownedSession.editId);
   await deleteSessionByEditId(answerSession.editId);
+  await deleteSessionByEditId(unlinkedSession.editId);
+  await deleteSessionByEditId(syntheticSession.editId);
   if (account) {
     const remaining = await getWorkspaceByHandle(handle);
     assert.ok(remaining?.editIds.length === 0);

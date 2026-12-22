@@ -360,7 +360,7 @@ function ClientAnswerPageInner() {
                                       isNotSure: false,
                                     })
                                   }
-                                  className={`min-h-9 rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
+                                  className={`min-h-[44px] rounded-full border px-4 py-2 text-xs font-medium transition ${
                                     selected
                                       ? 'border-[#ff6b1a] bg-[#ff6b1a] text-[#1a120b] shadow-xs'
                                       : 'border-[#d6cbb8] bg-white text-[#1e1914] hover:bg-[#fbf8f1]'
@@ -402,7 +402,7 @@ function ClientAnswerPageInner() {
                               })
                             }
                             aria-pressed={draft.isNotSure}
-                            className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-medium transition ${
+                            className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border px-4 py-2 text-xs font-medium transition ${
                               draft.isNotSure
                                 ? 'border-amber-300 bg-amber-100 text-amber-950'
                                 : 'border-[#d6cbb8] bg-white text-[#1e1914] hover:bg-[#fbf8f1]'

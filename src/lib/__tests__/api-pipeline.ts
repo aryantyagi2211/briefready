@@ -229,6 +229,45 @@ async function main(): Promise<void> {
   );
 
   // 2. Explicit workType overrides detectedWorkType
+  await check(
+    'runBriefPipeline links LLM questions without relatedItemId to matching open items',
+    async () => {
+      const mockProposalFn: ProposalFn = async () => ({
+        proposal: LLMProposalSchema.parse({
+          detectedWorkType: 'general',
+          confirmed: [],
+          unclear: [
+            {
+              category: 'deadline',
+              label: 'Target launch date',
+              note: 'To be confirmed',
+              quoteText: null,
+            },
+          ],
+          missing: [],
+          deliverables: [],
+          questions: [
+            {
+              priority: 1,
+              question: 'When should the launch happen?',
+            },
+          ],
+        }),
+        modelUsed: 'mock-model',
+      });
+
+      const result = await runBriefPipeline(
+        'We need a small project with a launch date.',
+        'general',
+        mockProposalFn
+      );
+
+      assert.equal(result.questions[0]?.relatedItemId, 'item-unclear-1');
+      assert.equal(result.unclear[0]?.id, 'item-unclear-1');
+    }
+  );
+
+  // 3. Explicit workType overrides detectedWorkType
   await check('runBriefPipeline respects explicit requestedWorkType over auto-detection', async () => {
     const mockProposalFn: ProposalFn = async () => ({
       proposal: LLMProposalSchema.parse({
@@ -255,7 +294,7 @@ async function main(): Promise<void> {
     );
   });
 
-  // 3. Rate limiter blocks request #13 within 60 seconds
+  // 4. Rate limiter blocks request #13 within 60 seconds
   await check('checkRateLimit allows 12 requests and blocks request #13 per IP', () => {
     const testIp = `test-ip-${Date.now()}`;
     const otherIp = `other-ip-${Date.now()}`;
@@ -275,6 +314,7 @@ async function main(): Promise<void> {
     assert.equal(otherRes.allowed, true);
   });
 
+  // 5. Gemini retries transient failures
   await check('Gemini retries temporary 503s and succeeds on the third attempt', async () => {
     let requestCount = 0;
     await withGeminiTestFetch(
@@ -318,6 +358,7 @@ async function main(): Promise<void> {
     );
   });
 
+  // 6. Gemini does not retry non-transient failures
   await check('Gemini does not retry non-transient 400 responses', async () => {
     let requestCount = 0;
     await withGeminiTestFetch(
