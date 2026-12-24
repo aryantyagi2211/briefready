@@ -6,6 +6,7 @@ BriefReady turns messy English or Hinglish client conversations into clear, quot
 
 - **Live application:** [usebriefready.vercel.app](https://usebriefready.vercel.app)
 - **Source code:** [github.com/aryantyagi2211/briefready](https://github.com/aryantyagi2211/briefready)
+- **Project PDF:** [View the BriefReady PDF](https://drive.google.com/file/d/1xniUUg0gc_5FFFwbZVWDCbQgwPsz7B3_/view?usp=sharing)
 
 ## Overview
 
@@ -67,15 +68,68 @@ BriefReady creates a structured working brief in a few steps:
 - **Markdown, JSON, PDF, and WhatsApp export options**
 - **Optional cross-device workspace sync**
 
-## 60-Second Demo
+## Judge Demo Walkthrough (6–7 Minutes)
 
-1. Open [BriefReady](https://usebriefready.vercel.app).
-2. Try a sample request or paste your own client chat.
-3. Select **Analyze Request**.
-4. Review items in **Confirmed**, **Unclear**, and **Missing**.
-5. Open **See What the AI Saw** to inspect masked PII and quote verification.
-6. Select **Create Client Link** and answer any open questions.
-7. Open **Scope Guard** and test a follow-up change request.
+The core analysis works without an account. My Briefs is optional and is only needed for the cross-device sync portion of this demo.
+
+| Step | Time | What to verify |
+| --- | --- | --- |
+| Intake and core analysis | 1 min | No-login access, brief buckets, quote highlighting, and PII masking |
+| Edit, copy, and refresh | 1 min | Inline edits, WhatsApp question copy, and draft persistence |
+| Client link and auto-sync | 2 min | Client answers update the saved brief and readiness status |
+| Blank resubmission | 30 sec | Clearing an answer reopens the item for clarification |
+| Cross-device sync | 30 sec | The synced brief is available in another browser |
+| Reply merge, Scope Guard, and PDF | 1 min | Reply updates, verified scope verdicts, and clean print output |
+| Cleanup | 30 sec | Saved session, recent entry, and client link are removed |
+
+### 1. Intake and Core Analysis (1 minute)
+
+- [ ] Open [BriefReady](https://usebriefready.vercel.app); confirm it opens without a login wall.
+- [ ] Under **Try a sample request**, select **Messy Hinglish WhatsApp request** (the Jaipur bakery example).
+- [ ] Select **Analyze Request →**.
+- [ ] Review the **Confirmed**, **Unclear**, and **Missing** buckets, plus **Deliverables**, **Not Included**, and **Client Questions**.
+- [ ] Select a quote chip and confirm the exact source text is highlighted in **Original Request**.
+- [ ] Open **See What the AI Saw** and confirm the sample phone and email are masked as tokens such as `[PHONE_1]` and `[EMAIL_1]`.
+
+### 2. Edit, Copy, and Refresh (1 minute)
+
+- [ ] Edit one item label inline.
+- [ ] Select **Copy Client Questions (WhatsApp)** and confirm the button displays **Copied!**.
+- [ ] Press **F5** to refresh; confirm the in-progress brief is restored.
+
+### 3. Client Link and Live Auto-Sync (2 minutes)
+
+- [ ] Open **My Briefs** and connect using the judge demo workspace credentials shared privately by Team Z.
+- [ ] Close the drawer and select **Create Client Link**; BriefReady opens the saved brief at `/b/...`.
+- [ ] On the saved brief, select **Save to My Briefs** so it is available in the synced workspace.
+- [ ] Copy the **Shareable Client Answer Link** (`/c/...`) and open it on a phone or a second browser.
+- [ ] On the client page, answer one question clearly, answer another with **“soon”**, select **Not sure yet** for one, then select **Confirm project details**.
+- [ ] Keep the laptop's `/b/...` page visible. Wait up to about 15 seconds without refreshing; confirm the page shows **Confirmed by client**, the readiness score updates, the clear answer is confirmed, and the vague answer is flagged for clarification.
+
+> **Judge workspace:** Ask Team Z for the demo PIN separately. A shared PIN is intentionally not published in this public repository.
+
+### 4. Blank Resubmission (30 seconds)
+
+- [ ] On the client page, clear the answer that was previously clear and select **Save Answers**.
+- [ ] On the saved brief page, wait for the status refresh (up to 15 seconds); confirm that item returns to **Unclear**.
+
+### 5. Cross-Device Sync (30 seconds)
+
+- [ ] In another browser, open **My Briefs** and sign in to the same judge demo workspace.
+- [ ] Confirm the saved brief appears with its client-confirmed status.
+- [ ] In a fresh tab, try the same handle with an incorrect PIN and confirm the message **“Incorrect handle or PIN.”**
+
+### 6. Paste-Back, Scope Guard, and PDF (1 minute)
+
+- [ ] Open **2. Paste Client Reply**, select **Use sample Hinglish reply**, then select **Merge Client Reply →**. Review the updated brief and merge summary.
+- [ ] Open **3. Scope Guard**, select **Use sample scope-change message**, then select **Check Against Scope →**. Review the verdict, quote verification, and **Warm**, **Swap**, and **Firm** reply cards and copy buttons.
+- [ ] On the saved brief, select **Save as PDF** and confirm the print preview is clean and omits interactive buttons and decorative tape.
+
+### 7. Cleanup (30 seconds)
+
+- [ ] On the saved brief, select **Delete Saved Data**, then **Confirm Delete Forever**.
+- [ ] Confirm the brief is removed from **My Briefs** and this browser's recent briefs.
+- [ ] Reopen the old `/c/...` link and confirm it reports **Brief link not found**.
 
 ## How It Works
 
