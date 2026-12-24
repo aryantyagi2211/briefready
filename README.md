@@ -2,108 +2,304 @@
 
 **Team Z — CodeWarriors India 2026, Round 2: The Build**
 
-Turn a messy English or Hinglish client chat into a quote-verified, protected project scope — no login required.
+BriefReady turns messy English or Hinglish client conversations into clear, quote-verified, editable project briefs.
 
-- **Live App:** https://usebriefready.vercel.app
-- **Public Repo:** https://github.com/aryantyagi2211/briefready
-- **Core rule:** “AI suggests, code decides.” PII is masked before AI calls; unverified quotes automatically move to **Unclear**.
+- **Live application:** [usebriefready.vercel.app](https://usebriefready.vercel.app)
+- **Source code:** [github.com/aryantyagi2211/briefready](https://github.com/aryantyagi2211/briefready)
 
-## 60-Second Judge Quick Test (No Login Needed)
+## Overview
 
-1. Open https://usebriefready.vercel.app in an Incognito window.
-2. Click a sample request, or paste your own English or Hinglish client chat. Click **Analyze Request →**.
-3. Check the **Confirmed**, **Unclear**, and **Missing** (“To be confirmed”) buckets and the **Scope Readiness** score.
-4. Open **See What the AI Saw**. Check that phone numbers and emails were masked, for example as `[PHONE_1]` and `[EMAIL_1]`, before the AI request.
-5. Click **Create Client Link**. Open the `/c/...` link in another tab, submit answers, then return to `/b/...` to see the brief and readiness update.
-6. Open **3. Scope Guard**, paste a “small change” request, and review its quote-checked verdict and **Warm / Swap / Firm** reply drafts.
+BriefReady acts as a protective layer between a client request and project delivery.
 
-## Full Feature Testing Checklist (Step-by-Step)
+- Paste a WhatsApp, email, or chat conversation.
+- BriefReady extracts likely requirements and separates confirmed details from missing or unclear information.
+- Every confirmed detail is checked against the original text.
+- PII is masked before the request is sent to an AI provider.
+- The final brief can be edited, shared, exported, or used to check later scope changes.
 
-### Brief Analyzer & Editing
+## Problem
 
-1. Analyze a sample or your own request.
-2. Add, edit, move, and delete items in the **Confirmed**, **Unclear**, and **Missing** buckets.
-3. Check vague-word flags, the deliverables checklist, and the **Not Included** list.
-4. Click a quote to see its source span in the original request.
+Freelancers and small delivery teams often receive informal requests such as:
 
-### Trust Inspector
+- “Build a website for my cafe, maybe with booking.”
+- “Website kar do with AI chatbot and payment, jaldi chalega.”
+- “Add a few small changes. It should be quick.”
 
-1. Open **See What the AI Saw**.
-2. Check the masked request, PII counts, and dropped or downgraded quotes.
+These requests usually contain vague terms, mixed languages, assumptions, and missing acceptance criteria. This creates:
 
-### Client Answer Link (`/c/[clientId]`)
+- Scope misunderstandings
+- Missed deliverables
+- Incorrect quotes
+- Disputes about whether a request is included
+- Time wasted during manual brief preparation
 
-1. Open the link on a phone; no login is needed. Check the option buttons and **Not sure yet** button.
-2. Submit a clear answer and a vague answer such as “soon”; confirm project details. Check that the clear answer is promoted and the vague answer is flagged.
-3. Resubmit a previous answer as blank. Check that its item reopens in **Unclear**.
+## Solution
 
-### Saved / Agreed Brief (`/b/[editId]`)
+BriefReady creates a structured working brief in a few steps:
 
-1. On desktop, check the **Original Request → Share & Export → Saved Brief** left rail. It sticks when the full rail fits the viewport; long content scrolls naturally without an inner scrollbar.
-2. With the tab visible and no unsaved edits, check automatic status refresh every 8 seconds before confirmation and every 15 seconds after confirmation.
-3. Try **Save as PDF** and check the print view. Try **Copy Client Questions (WhatsApp)**, **Copy Full Brief (Markdown)**, **Download .md**, and **Export .json**.
-4. On `/`, try **Import JSON**. On the saved brief, try **Delete Saved Data**.
+1. **Analyze:** Extract requirements from English or Hinglish input.
+2. **Verify:** Compare AI-generated items with exact text from the original request.
+3. **Protect:** Mask PII and keep unsupported statements out of the confirmed section.
+4. **Clarify:** Organize requirements into confirmed, unclear, and missing items.
+5. **Collaborate:** Create a client answer link so missing details can be confirmed.
+6. **Control scope:** Merge follow-up replies and check whether new requests are in scope.
 
-### Paste-Back Reply Merger
+## Who It Is For
 
-1. Open **2. Paste Client Reply** and paste a messy WhatsApp reply.
-2. Run the merge and check the mapped updates and merge summary.
+- Freelancers and independent developers
+- Small agencies and studios
+- Students and hackathon teams
+- Project managers handling client requests
+- Anyone who needs to convert informal conversations into a project checklist
 
-### Scope Guard
+## Key Features
 
-1. Open **3. Scope Guard** and paste a message with more than one change request.
-2. Check that asks are split, unsupported citations are downgraded to **Unclear**, and **Warm / Swap / Firm** replies are available.
+- **Quote-verified brief generation**
+- **English and Hinglish request support**
+- **Confirmed, unclear, and missing requirement buckets**
+- **PII masking for email addresses, phone numbers, and UPI IDs**
+- **Source text and quote inspection**
+- **Editable deliverables and exclusions**
+- **Client question links with no login required**
+- **Saved brief and readiness pages**
+- **Paste-back reply merging**
+- **Scope Guard with Warm, Swap, and Firm replies**
+- **Markdown, JSON, PDF, and WhatsApp export options**
+- **Optional cross-device workspace sync**
 
-### Optional My Briefs Cross-Device Sync
+## 60-Second Demo
 
-1. Open **My Briefs** and connect with a handle and PIN.
-2. Sign in with the same handle and PIN in another browser. Confirm that `Aryan` and `aryan` are separate workspaces.
-3. Refresh the brief list, then sign out.
+1. Open [BriefReady](https://usebriefready.vercel.app).
+2. Try a sample request or paste your own client chat.
+3. Select **Analyze Request**.
+4. Review items in **Confirmed**, **Unclear**, and **Missing**.
+5. Open **See What the AI Saw** to inspect masked PII and quote verification.
+6. Select **Create Client Link** and answer any open questions.
+7. Open **Scope Guard** and test a follow-up change request.
 
-## Tech Stack, Architecture & Security (Compact Table)
+## How It Works
 
-| Area | Implementation |
+```text
+Client Chat or Request
+        |
+        v
+PII Masking
+        |
+        v
+AI Request to Gemini
+        |
+        v
+Structured JSON Validation
+        |
+        v
+Quote Verification Against Source Text
+        |
+        v
+Confirmed / Unclear / Missing Brief
+        |
+        v
+Edit, Share, Export, or Scope-Check
+```
+
+### Core Rules
+
+- **AI suggests; code decides.**
+- PII is masked before an AI provider receives the text.
+- AI output must be valid JSON that matches the application schema.
+- A quote is only confirmed when it can be verified against the original request.
+- Unverified or vague statements remain **Unclear** or move to **Missing**.
+
+## Tech Stack
+
+| Area | Technology |
 | --- | --- |
-| App | Next.js 16 App Router, TypeScript, Tailwind CSS, deployed on Vercel |
-| AI and validation | Google Gemini `gemini-3.5-flash-lite` via `@google/genai` on `v1beta`; Zod validates structured output |
-| Storage | Upstash Redis REST with 180-day TTL; local development can use an in-memory fallback |
-| Links and sync | Separate random 128-bit edit and client IDs; optional case-sensitive workspace handles; salted scrypt PIN hashes; `HttpOnly`, `SameSite=Lax` cookies, `Secure` in production |
-| Privacy | Emails, phone numbers, and UPI IDs are masked before AI calls; unverified quotes cannot remain **Confirmed** |
+| Frontend | Next.js 16 App Router, React 19, TypeScript |
+| Styling | Tailwind CSS 4 |
+| AI | Google Gemini through `@google/genai` |
+| Validation | Zod |
+| Storage | Upstash Redis REST or an in-memory local fallback |
+| Deployment | Vercel |
+| Icons | Lucide React |
+| Testing | Standalone TypeScript test suites using `tsx` |
 
-**API routes (13 total):**
+## Architecture
 
-| Method | Route |
-| --- | --- |
-| `POST` | `/api/analyze` |
-| `POST` | `/api/merge-reply` |
-| `POST` | `/api/scope-guard` |
-| `POST` | `/api/sessions` |
-| `GET` | `/api/sessions/[editId]` |
-| `POST` | `/api/sessions/[editId]/update` |
-| `POST` | `/api/sessions/[editId]/delete` |
-| `GET` | `/api/client/[clientId]` |
-| `POST` | `/api/client/[clientId]/answer` |
-| `POST` | `/api/workspace/sync` |
-| `GET` | `/api/workspace/briefs` |
-| `POST` | `/api/workspace/link` |
-| `POST` | `/api/workspace/signout` |
+- The Next.js UI collects and edits the project brief.
+- API routes handle AI analysis, reply merging, scope checks, saved sessions, client answers, and workspace sync.
+- AI results are validated with Zod before they reach the UI.
+- Quote verification compares extracted claims with source text.
+- PII masking runs before the text is sent to an AI provider.
+- Session links use separate random edit and client identifiers.
+- Optional workspace accounts use case-sensitive handles and salted PIN hashes.
 
-## Local Setup & Automated Checks
+### API Routes
 
-Copy `.env.example` to `.env.local`. Set `GEMINI_API_KEY` to use the primary AI provider.
+| Method | Route | Purpose |
+| --- | --- | --- |
+| `POST` | `/api/analyze` | Analyze a client request |
+| `POST` | `/api/merge-reply` | Merge a pasted client reply |
+| `POST` | `/api/scope-guard` | Split and verify change requests |
+| `POST` | `/api/sessions` | Create a saved session |
+| `GET` | `/api/sessions/[editId]` | Get a saved session |
+| `POST` | `/api/sessions/[editId]/update` | Update a saved session |
+| `POST` | `/api/sessions/[editId]/delete` | Delete a saved session |
+| `GET` | `/api/client/[clientId]` | Load client questions |
+| `POST` | `/api/client/[clientId]/answer` | Submit a client answer |
+| `POST` | `/api/workspace/sync` | Sign in or synchronize a workspace |
+| `GET` | `/api/workspace/briefs` | List workspace briefs |
+| `POST` | `/api/workspace/link` | Link a brief to a workspace |
+| `POST` | `/api/workspace/signout` | Sign out of a workspace |
 
-Environment variable names:
+## Project Structure
 
-`GEMINI_API_KEY`, `GEMINI_MODEL`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`
+```text
+src/
+  app/
+    page.tsx                 Main BriefReady workspace
+    b/[editId]/page.tsx      Saved/agreed brief view
+    c/[clientId]/page.tsx    Public client answer view
+    api/                     Server routes for analysis and storage
+  components/               Review, export, scope, and workspace UI
+  hooks/
+    useBriefWorkspace.ts     Main client-side workspace state
+  lib/
+    llm.ts                   AI provider integration
+    maskPII.ts               PII masking
+    pipeline.ts              Brief analysis pipeline
+    schema.ts                Zod schemas and brief types
+    verifyQuotes.ts          Quote verification
+    scopeGuard.ts            Change-request analysis
+    mergeReply.ts            Reply merging
+    readiness.ts             Brief readiness calculation
+    sessionStore.ts          Redis/local session storage
+    workspaceAuth.ts         Workspace PIN and cookie handling
+    __tests__/               Automated TypeScript test suites
+public/                     Static images and assets
+```
 
-Install and run locally:
+## Local Setup
+
+### Prerequisites
+
+- Node.js 20 or newer
+- npm
+- A Google Gemini API key
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/aryantyagi2211/briefready.git
+cd briefready
+```
+
+### 2. Install dependencies
 
 ```bash
 npm install
+```
+
+### 3. Configure environment variables
+
+Copy the example environment file:
+
+```bash
+cp .env.example .env.local
+```
+
+On Windows Command Prompt, use:
+
+```bat
+copy .env.example .env.local
+```
+
+Configure the available variables:
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | Yes for Gemini | Primary AI provider key |
+| `GEMINI_MODEL` | No | Gemini model name |
+| `OPENAI_API_KEY` | No | Optional OpenAI-compatible fallback |
+| `OPENAI_MODEL` | No | Optional fallback model name |
+| `UPSTASH_REDIS_REST_URL` | No | Persistent Redis storage URL |
+| `UPSTASH_REDIS_REST_TOKEN` | No | Persistent Redis storage token |
+
+Without Upstash credentials, BriefReady uses an in-memory fallback suitable only for local development.
+
+### 4. Start the app
+
+```bash
 npm run dev
 ```
 
-Run all five test suites:
+Open [http://localhost:3000](http://localhost:3000).
+
+## How to Use BriefReady
+
+### 1. Analyze a request
+
+- Enter the client conversation in the text box.
+- Select the closest work type if needed.
+- Select **Analyze Request**.
+- Review the confirmed, unclear, and missing items.
+
+### 2. Edit the brief
+
+- Add or delete requirements.
+- Move items between buckets.
+- Correct the deliverables and exclusions.
+- Add questions for details the client should confirm.
+
+### 3. Inspect trust details
+
+- Open **See What the AI Saw**.
+- Confirm that PII is masked before AI processing.
+- Check whether any extracted quote was downgraded or rejected.
+- Follow a quote back to its original source text.
+
+### 4. Share with a client
+
+- Select **Create Client Link**.
+- Send the generated `/c/...` link to the client.
+- The client can answer questions without creating an account.
+- Open the related `/b/...` link to see updates in the saved brief.
+
+### 5. Merge a follow-up reply
+
+- Open **Paste Client Reply**.
+- Paste a messy WhatsApp or email reply.
+- Review the proposed updates before accepting them.
+
+### 6. Check scope changes
+
+- Open **Scope Guard**.
+- Paste one or more requested changes.
+- Review quote-backed asks and unsupported assumptions.
+- Use the generated **Warm**, **Swap**, or **Firm** response drafts.
+
+### 7. Export the result
+
+Use the export tools to:
+
+- Copy client questions for WhatsApp
+- Copy the complete brief in Markdown
+- Download a `.md` file
+- Export a `.json` file
+- Save a print-friendly PDF
+
+## Optional Workspace Sync
+
+My Briefs can store a brief list with a handle and PIN:
+
+1. Open **My Briefs**.
+2. Enter a workspace handle and PIN.
+3. Connect or sign in.
+4. Open the same workspace from another browser using the same handle and PIN.
+
+Handles are case-sensitive. For example, `Aryan` and `aryan` are separate workspaces.
+
+## Testing
+
+Run the five standalone test suites:
 
 ```bash
 npx tsx src/lib/__tests__/verify.ts
@@ -113,9 +309,7 @@ npx tsx src/lib/__tests__/power-upgrades.ts
 npx tsx src/lib/__tests__/workspace-sync.ts
 ```
 
-These suites contain **40 checks total**: 11 + 6 + 8 + 5 + 10. All five suites passed during this README update.
-
-Typecheck, lint, and build:
+Run code quality and production checks:
 
 ```bash
 npx tsc --noEmit
@@ -123,18 +317,31 @@ npm run lint
 npm run build
 ```
 
-## Known Limitations (Honest & Brief)
+## Privacy and Security
 
-- The rate limiter is in-memory and per instance: 12 requests per 60 seconds per IP. It is not coordinated across server instances.
-- Simultaneous multi-device writes to a workspace brief list are not atomic and can race.
-- Some browser sessions may show a harmless warning about a preloaded WOFF2 font that was not used. It does not affect rendering.
+- Email addresses, phone numbers, and UPI IDs are masked before AI calls.
+- Quote verification prevents unsupported AI statements from remaining confirmed.
+- Edit and client links use separate random identifiers.
+- Workspace PINs are salted and hashed.
+- Workspace cookies use `HttpOnly`, `SameSite=Lax`, and `Secure` in production.
+- Session data uses an in-memory fallback locally or Redis in deployed environments.
 
-## What's Next (Round 3 Commitments)
+## Known Limitations
 
-1. Live Chrome side-panel extension for WhatsApp Web, Gmail, and LinkedIn, synced to My Briefs via a Workspace Key.
-2. English and Hinglish voice-note audio intake with timestamped quotes.
-3. Change-order effort and price estimates in INR and USD, a 20-request evaluation benchmark, and atomic Redis rate limiting and sync.
+- The local rate limiter is maintained per app instance and is not shared across instances.
+- Simultaneous workspace updates from multiple devices can race.
+- Redis persistence is optional; local fallback data is not durable.
+- BriefReady assists with project scope but does not provide legal advice.
+
+## Future Improvements
+
+- Browser side-panel support for WhatsApp Web, Gmail, and LinkedIn
+- English and Hinglish voice-note intake
+- Timestamped quotes from audio transcripts
+- Change-order effort and price estimates in INR and USD
+- Atomic Redis rate limiting and workspace synchronization
+- Larger benchmark and evaluation dataset
 
 ## Disclaimer
 
-BriefReady creates a working project record, not legal advice.
+BriefReady creates a working project record, not a legal contract or final quote.
