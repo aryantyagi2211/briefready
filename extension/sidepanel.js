@@ -218,6 +218,7 @@ async function insertIntoActiveChat(text) {
 function updateChatCount() {
   const len = $('chat-input').value.length;
   $('chat-count').textContent = `${len.toLocaleString()} / 8,000`;
+  updateCopilotContextHint();
 }
 
 function stopLiveWatch() {
@@ -839,6 +840,10 @@ async function askCopilot(presetQuestion) {
 
   const chatText = $('chat-input').value.trim();
   const briefSummary = buildBriefSummaryText(state.currentBrief);
+  if (!chatText && !briefSummary) {
+    showError('Load or paste a client chat first before asking Co-Pilot.');
+    return;
+  }
   const workType = (state.currentBrief && state.currentBrief.workType) || 'auto';
 
   state.apiBaseUrl = normalizeApiBase($('api-base-url').value);

@@ -160,7 +160,7 @@
     if (!box) {
       return {
         ok: false,
-        error: 'No reply box detected on this tab. Text copied? Use Copy fallback.',
+        error: 'No reply box detected on this tab.',
       };
     }
 
