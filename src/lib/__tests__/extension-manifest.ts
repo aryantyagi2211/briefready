@@ -27,6 +27,28 @@ interface ManifestShape {
   icons?: Record<string, string>;
 }
 
+function readZipEntryNames(zipBuffer: Buffer): string[] {
+  const names: string[] = [];
+  let offset = 0;
+  // Walk Central Directory File Headers (signature 0x02014b50)
+  while (offset + 46 <= zipBuffer.length) {
+    if (zipBuffer.readUInt32LE(offset) === 0x02014b50) {
+      const nameLen = zipBuffer.readUInt16LE(offset + 28);
+      const extraLen = zipBuffer.readUInt16LE(offset + 30);
+      const commentLen = zipBuffer.readUInt16LE(offset + 32);
+      const nameStart = offset + 46;
+      const nameEnd = nameStart + nameLen;
+      if (nameEnd <= zipBuffer.length) {
+        names.push(zipBuffer.toString('utf8', nameStart, nameEnd));
+      }
+      offset = nameEnd + extraLen + commentLen;
+      continue;
+    }
+    offset += 1;
+  }
+  return names;
+}
+
 function main(): void {
   const root = process.cwd();
   const extDir = path.join(root, 'extension');
@@ -79,9 +101,18 @@ function main(): void {
     }
   });
 
-  check('downloadable public/briefready-extension.zip exists and is non-empty', () => {
+  check('downloadable public/briefready-extension.zip exists and uses POSIX forward slashes', () => {
     assert.ok(fs.existsSync(zipPath), 'Missing public/briefready-extension.zip');
-    assert.ok(fs.statSync(zipPath).size > 1024, 'Extension zip appears unexpectedly small');
+    const zipBytes = fs.readFileSync(zipPath);
+    assert.ok(zipBytes.length > 1024, 'Extension zip appears unexpectedly small');
+    const entryNames = readZipEntryNames(zipBytes);
+    assert.ok(entryNames.length >= 10, `Expected at least 10 zip entries, found ${entryNames.length}`);
+    for (const name of entryNames) {
+      assert.ok(!name.includes('\\'), `Zip entry contains Windows backslash: ${name}`);
+    }
+    assert.ok(entryNames.includes('icons/icon16.png'), 'Missing POSIX icons/icon16.png entry');
+    assert.ok(entryNames.includes('icons/icon48.png'), 'Missing POSIX icons/icon48.png entry');
+    assert.ok(entryNames.includes('icons/icon128.png'), 'Missing POSIX icons/icon128.png entry');
   });
 
   console.log(`\nALL ${passed} EXTENSION MANIFEST CHECKS PASSED!`);

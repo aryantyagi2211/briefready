@@ -9,8 +9,9 @@ import {
 import { detectVagueTerms } from '../src/lib/detectVagueTerms';
 import { maskPII, unmaskPII } from '../src/lib/maskPII';
 import { runBriefPipeline } from '../src/lib/pipeline';
+import { runScopeGuardPipeline } from '../src/lib/scopeGuard';
 import { verifyQuote } from '../src/lib/verifyQuotes';
-import type { WorkType } from '../src/lib/schema';
+import type { BriefResult, WorkType } from '../src/lib/schema';
 
 interface BenchmarkRequest {
   id: string;
@@ -215,7 +216,7 @@ async function main(): Promise<void> {
     !(samplePublic.sourceQuote ?? '').includes('+91 98765 11001');
 
   // -------------------------------------------------------------------------
-  // 5. Optional --live Gemini benchmark
+  // 5. Optional --live Gemini benchmark (20 requests + 5 scope-creep asks)
   // -------------------------------------------------------------------------
   let liveSummary: {
     ran: boolean;
@@ -225,6 +226,12 @@ async function main(): Promise<void> {
     latenciesMs?: number[];
     verifiedQuotes?: number;
     droppedQuotes?: number;
+    scopeTested?: number;
+    scopeSucceeded?: number;
+    scopeVerdictMatches?: number;
+    scopeTotalAsks?: number;
+    scopeCitationDowngrades?: number;
+    scopeLatenciesMs?: number[];
   } = { ran: false, reason: 'Not requested (run with --live to measure Gemini)' };
 
   if (isLive) {
@@ -236,6 +243,7 @@ async function main(): Promise<void> {
       };
     } else {
       const latenciesMs: number[] = [];
+      const generatedBriefs = new Map<string, BriefResult>();
       let succeeded = 0;
       let verifiedQuotes = 0;
       let droppedQuotes = 0;
@@ -248,8 +256,42 @@ async function main(): Promise<void> {
           succeeded += 1;
           verifiedQuotes += result.meta.verifiedQuoteCount;
           droppedQuotes += result.meta.droppedQuoteCount;
+          generatedBriefs.set(req.id, result);
         } catch {
           latenciesMs.push(Date.now() - start);
+        }
+      }
+
+      const scopeCreepFollowUps = fixture.followUps.filter(
+        (fu) => fu.kind === 'scope_creep'
+      );
+      const scopeLatenciesMs: number[] = [];
+      let scopeSucceeded = 0;
+      let scopeVerdictMatches = 0;
+      let scopeTotalAsks = 0;
+      let scopeCitationDowngrades = 0;
+
+      for (const fu of scopeCreepFollowUps) {
+        const parentBrief = generatedBriefs.get(fu.requestId);
+        if (!parentBrief) continue;
+
+        const start = Date.now();
+        try {
+          const guardResult = await runScopeGuardPipeline(parentBrief, fu.text);
+          scopeLatenciesMs.push(Date.now() - start);
+          scopeSucceeded += 1;
+          if (
+            fu.expectedScopeVerdict &&
+            guardResult.overallVerdict === fu.expectedScopeVerdict
+          ) {
+            scopeVerdictMatches += 1;
+          }
+          scopeTotalAsks += guardResult.asks.length;
+          scopeCitationDowngrades += guardResult.asks.filter(
+            (ask) => !ask.citationVerified
+          ).length;
+        } catch {
+          scopeLatenciesMs.push(Date.now() - start);
         }
       }
 
@@ -260,6 +302,12 @@ async function main(): Promise<void> {
         latenciesMs,
         verifiedQuotes,
         droppedQuotes,
+        scopeTested: scopeCreepFollowUps.length,
+        scopeSucceeded,
+        scopeVerdictMatches,
+        scopeTotalAsks,
+        scopeCitationDowngrades,
+        scopeLatenciesMs,
       };
     }
   }
@@ -291,10 +339,23 @@ async function main(): Promise<void> {
   if (liveSummary.ran) {
     const median = percentile(liveSummary.latenciesMs ?? [], 50);
     const p95 = percentile(liveSummary.latenciesMs ?? [], 95);
+    const scopeMedian = percentile(liveSummary.scopeLatenciesMs ?? [], 50);
+    const scopeP95 = percentile(liveSummary.scopeLatenciesMs ?? [], 95);
+    const downgradeRate =
+      (liveSummary.scopeTotalAsks ?? 0) > 0
+        ? `${(((liveSummary.scopeCitationDowngrades ?? 0) / (liveSummary.scopeTotalAsks ?? 1)) * 100).toFixed(1)}%`
+        : '0.0%';
+
     console.log('\n=== Live Gemini Benchmark ===');
-    console.log(`Succeeded: ${liveSummary.succeeded}/${liveSummary.requestsTested}`);
-    console.log(`Latency: median ${median}ms, p95 ${p95}ms`);
-    console.log(`Quotes: ${liveSummary.verifiedQuotes} verified, ${liveSummary.droppedQuotes} dropped`);
+    console.log(`Initial requests succeeded: ${liveSummary.succeeded}/${liveSummary.requestsTested}`);
+    console.log(`Initial latency: median ${median}ms, p95 ${p95}ms`);
+    console.log(`Initial quotes: ${liveSummary.verifiedQuotes} verified, ${liveSummary.droppedQuotes} dropped`);
+    console.log(`Scope Guard succeeded: ${liveSummary.scopeSucceeded}/${liveSummary.scopeTested}`);
+    console.log(`Scope Guard verdict accuracy: ${liveSummary.scopeVerdictMatches}/${liveSummary.scopeSucceeded}`);
+    console.log(
+      `Scope Guard unverified/downgraded citations: ${liveSummary.scopeCitationDowngrades}/${liveSummary.scopeTotalAsks} (${downgradeRate})`
+    );
+    console.log(`Scope Guard latency: median ${scopeMedian}ms, p95 ${scopeP95}ms`);
   } else {
     console.log(`\nLive Gemini benchmark: skipped (${liveSummary.reason})`);
   }
@@ -320,12 +381,18 @@ async function main(): Promise<void> {
     '',
     ...(liveSummary.ran
       ? [
-          `- Requests tested: ${liveSummary.requestsTested}`,
-          `- Succeeded: ${liveSummary.succeeded}`,
-          `- Median latency: ${percentile(liveSummary.latenciesMs ?? [], 50)} ms`,
-          `- p95 latency: ${percentile(liveSummary.latenciesMs ?? [], 95)} ms`,
+          `- Initial requests tested: ${liveSummary.requestsTested}`,
+          `- Initial requests succeeded: ${liveSummary.succeeded}`,
+          `- Initial median latency: ${percentile(liveSummary.latenciesMs ?? [], 50)} ms`,
+          `- Initial p95 latency: ${percentile(liveSummary.latenciesMs ?? [], 95)} ms`,
           `- Verified quotes: ${liveSummary.verifiedQuotes}`,
           `- Dropped quotes: ${liveSummary.droppedQuotes}`,
+          `- Scope Guard follow-ups tested: ${liveSummary.scopeTested}`,
+          `- Scope Guard succeeded: ${liveSummary.scopeSucceeded}`,
+          `- Scope Guard verdict accuracy: ${liveSummary.scopeVerdictMatches}/${liveSummary.scopeSucceeded}`,
+          `- Scope Guard unverified/downgraded citations: ${liveSummary.scopeCitationDowngrades}/${liveSummary.scopeTotalAsks}`,
+          `- Scope Guard median latency: ${percentile(liveSummary.scopeLatenciesMs ?? [], 50)} ms`,
+          `- Scope Guard p95 latency: ${percentile(liveSummary.scopeLatenciesMs ?? [], 95)} ms`,
         ]
       : [
           `Not executed in this run (${liveSummary.reason}).`,

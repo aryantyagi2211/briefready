@@ -1,6 +1,6 @@
 # BriefReady Benchmark Results
 
-Generated: 2026-12-26T18:57:26.889Z
+Generated: 2026-12-26T19:32:57.929Z
 Fixture: `src/lib/__tests__/fixtures/benchmark-en-hinglish.json` (v1.0.0)
 
 ## Offline Deterministic Benchmark (No API Key Required)
