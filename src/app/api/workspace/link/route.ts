@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
+import { checkRateLimitAsync, getClientIp } from '@/lib/rateLimit';
 import { linkWorkspaceEditId, getWorkspaceByToken } from '@/lib/sessionStore';
 import { getWorkspaceTokenFromCookie } from '@/lib/workspaceAuth';
 
@@ -8,7 +8,7 @@ const LinkRequestSchema = z.object({
 });
 
 export async function POST(req: Request): Promise<Response> {
-  const rateLimit = checkRateLimit(getClientIp(req));
+  const rateLimit = await checkRateLimitAsync(getClientIp(req));
   if (!rateLimit.allowed) {
     return Response.json(
       { error: 'Rate limit exceeded. Please wait before trying again.' },

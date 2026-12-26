@@ -30,6 +30,7 @@ import { SourceRequestPanel } from '@/components/SourceRequestPanel';
 import { WorkspaceTabs, type WorkspaceTab } from '@/components/WorkspaceTabs';
 import type { ActiveQuote } from '@/hooks/useBriefWorkspace';
 import { buildMarkdownBrief } from '@/lib/formatter';
+import { ChangeOrderSchema, formatCurrency, type ChangeOrder } from '@/lib/changeOrder';
 import { computeReadiness } from '@/lib/readiness';
 import { removeRecentBrief, saveRecentBrief } from '@/lib/localHistory';
 import type { BriefItem, ClientQuestion, ItemStatus } from '@/lib/schema';
@@ -67,7 +68,8 @@ function SavedBriefPageInner() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
-  const [copiedLink, setCopiedLink] = useState<'client' | 'edit' | null>(null);
+  const [copiedLink, setCopiedLink] = useState<'client' | 'edit' | string | null>(null);
+  const [changeOrders, setChangeOrders] = useState<ChangeOrder[]>([]);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('review');
   const [hasUnsavedEdits, setHasUnsavedEdits] = useState(false);
   const hasUnsavedEditsRef = useRef(false);
@@ -105,6 +107,17 @@ function SavedBriefPageInner() {
           setSession(parsed);
           hasUnsavedEditsRef.current = false;
           setHasUnsavedEdits(false);
+        }
+        const coRes = await fetch(`/api/sessions/${editId}/change-orders`, {
+          cache: 'no-store',
+        });
+        if (coRes.ok && !cancelled) {
+          const coBody = (await coRes.json()) as { changeOrders?: unknown[] };
+          const parsedOrders = (coBody.changeOrders ?? [])
+            .map((item) => ChangeOrderSchema.safeParse(item))
+            .filter((r) => r.success)
+            .map((r) => r.data);
+          setChangeOrders(parsedOrders);
         }
       } catch {
         if (!cancelled) {
@@ -189,6 +202,17 @@ function SavedBriefPageInner() {
           window.setTimeout(() => setRefreshToast(null), 4500);
         }
         setSession(latest);
+        const coRes = await fetch(`/api/sessions/${editId}/change-orders`, {
+          cache: 'no-store',
+        });
+        if (coRes.ok) {
+          const coBody = (await coRes.json()) as { changeOrders?: unknown[] };
+          const parsedOrders = (coBody.changeOrders ?? [])
+            .map((item) => ChangeOrderSchema.safeParse(item))
+            .filter((r) => r.success)
+            .map((r) => r.data);
+          setChangeOrders(parsedOrders);
+        }
       } catch (reason) {
         setError(
           reason instanceof Error
@@ -252,7 +276,7 @@ function SavedBriefPageInner() {
   const clientPath = session ? `/c/${session.clientId}` : '';
   const editPath = session ? `/b/${session.editId}` : '';
 
-  const copyLink = async (kind: 'client' | 'edit', path: string) => {
+  const copyLink = async (kind: string, path: string) => {
     try {
       await navigator.clipboard.writeText(`${origin}${path}`);
       setCopiedLink(kind);
@@ -925,10 +949,103 @@ function SavedBriefPageInner() {
                 role="tabpanel"
                 id="workspace-panel-scope"
                 aria-labelledby="workspace-tab-scope"
-                className="pt-3"
+                className="space-y-5 pt-3"
               >
-                <ScopeGuardPanel brief={session.brief} />
+                <ScopeGuardPanel
+                  brief={session.brief}
+                  editId={session.editId}
+                  onChangeOrderCreated={(order) =>
+                    setChangeOrders((prev) => [
+                      order,
+                      ...prev.filter((item) => item.id !== order.id),
+                    ])
+                  }
+                />
               </div>
+            )}
+
+            {changeOrders.length > 0 && (
+              <section
+                aria-label="Change Orders"
+                className="paper-sheet paper-sheet-shadow-sm space-y-3 p-5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-[family-name:var(--font-display)] text-2xl text-[#1e1914]">
+                    Change Orders
+                  </h2>
+                  <span className="rounded-full bg-[#f3ece0] px-2.5 py-0.5 font-mono text-xs font-semibold text-[#574e42]">
+                    {changeOrders.length}
+                  </span>
+                </div>
+                <ul className="space-y-2.5">
+                  {changeOrders.map((order) => (
+                    <li
+                      key={order.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-[#f3ece0] p-3.5 text-xs"
+                    >
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-[#1e1914]">
+                            {order.title}
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 font-semibold ${
+                              order.status === 'approved'
+                                ? 'bg-emerald-100 text-emerald-900'
+                                : order.status === 'declined'
+                                  ? 'bg-rose-100 text-rose-900'
+                                  : 'bg-amber-100 text-amber-950'
+                            }`}
+                          >
+                            {order.status === 'approved'
+                              ? 'Approved'
+                              : order.status === 'declined'
+                                ? 'Declined'
+                                : 'Pending'}
+                          </span>
+                        </div>
+                        <p className="font-mono text-[#574e42]">
+                          {formatCurrency(order.total, order.currency)}
+                          {order.deliveryShiftDays > 0
+                            ? ` · +${order.deliveryShiftDays}d shift`
+                            : ' · No shift'}
+                        </p>
+                        {order.clientNote && (
+                          <p className="text-[#1e1914]">
+                            Client note: “{order.clientNote}”
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void copyLink(`co-${order.id}`, `/co/${order.approvalToken}`)
+                          }
+                          className="inline-flex min-h-11 items-center gap-1 rounded-md border border-[#d6cbb8] bg-white px-2.5 py-1.5 font-semibold text-[#1e1914] hover:bg-[#fbf8f1]"
+                        >
+                          {copiedLink === `co-${order.id}` ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 text-emerald-600" /> Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" /> Copy link
+                            </>
+                          )}
+                        </button>
+                        <Link
+                          href={`/co/${order.approvalToken}`}
+                          aria-label="Open change order approval link"
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-[#d6cbb8] bg-white p-2 text-[#1e1914] hover:bg-[#fbf8f1]"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </Link>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
             </div>
           </div>

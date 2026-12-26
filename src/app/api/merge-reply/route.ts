@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { readBoundedJson } from '@/lib/http';
 import { MissingApiKeyError, UpstreamLLMError } from '@/lib/llm';
 import { runMergeReplyPipeline } from '@/lib/mergeReply';
-import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
+import { checkRateLimitAsync, getClientIp } from '@/lib/rateLimit';
 import { BriefResultSchema } from '@/lib/schema';
 
 const MergeReplyRequestSchema = z.object({
@@ -10,7 +11,7 @@ const MergeReplyRequestSchema = z.object({
 });
 
 export async function POST(req: Request): Promise<Response> {
-  const rateLimit = checkRateLimit(getClientIp(req));
+  const rateLimit = await checkRateLimitAsync(getClientIp(req));
   if (!rateLimit.allowed) {
     return Response.json(
       {
@@ -24,12 +25,11 @@ export async function POST(req: Request): Promise<Response> {
     );
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = await req.json();
-  } catch {
-    return Response.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+  const body = await readBoundedJson(req, 256_000);
+  if (!body.ok) {
+    return Response.json({ error: body.error }, { status: 400 });
   }
+  const rawBody = body.data;
 
   const parsed = MergeReplyRequestSchema.safeParse(rawBody);
   if (!parsed.success) {

@@ -1,6 +1,14 @@
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import { BriefResultSchema, type BriefItem, type BriefResult, type ItemStatus } from './schema';
+import {
+  ChangeOrderSchema,
+  computeChangeOrderTotals,
+  toPublicChangeOrder,
+  type ChangeOrder,
+  type CreateChangeOrderInput,
+  type PublicChangeOrder,
+} from './changeOrder';
 import { computeReadiness, type ReadinessStatus } from './readiness';
 import { detectVagueTerms } from './detectVagueTerms';
 import { maskPII } from './maskPII';
@@ -27,7 +35,11 @@ export const SESSION_TTL_SECONDS = 15_552_000; // 180 days
 const EDIT_KEY_PREFIX = 'briefready:edit:';
 const CLIENT_KEY_PREFIX = 'briefready:client:';
 const WORKSPACE_KEY_PREFIX = 'briefready:ws:';
+const WORKSPACE_EDITS_KEY_PREFIX = 'briefready:ws:edits:';
 const WORKSPACE_TOKEN_KEY_PREFIX = 'briefready:wstoken:';
+const CHANGE_ORDER_KEY_PREFIX = 'briefready:co:';
+const CHANGE_ORDER_TOKEN_KEY_PREFIX = 'briefready:cotoken:';
+const BRIEF_CHANGE_ORDERS_KEY_PREFIX = 'briefready:edit:cos:';
 
 interface MemoryEntry {
   value: string;
@@ -36,6 +48,7 @@ interface MemoryEntry {
 
 interface GlobalSessionState {
   __briefreadyMemoryStore?: Map<string, MemoryEntry>;
+  __briefreadyMemorySets?: Map<string, Set<string>>;
   __briefreadyMemoryWarned?: boolean;
 }
 
@@ -201,6 +214,66 @@ async function kvDel(...keys: string[]): Promise<number> {
   return deleted;
 }
 
+function getMemorySets(): Map<string, Set<string>> {
+  if (!globalState.__briefreadyMemorySets) {
+    globalState.__briefreadyMemorySets = new Map<string, Set<string>>();
+  }
+  return globalState.__briefreadyMemorySets;
+}
+
+async function kvSAdd(
+  key: string,
+  member: string,
+  ttlSec?: number
+): Promise<number> {
+  const upstash = getUpstashConfig();
+  if (upstash) {
+    const added = await upstashCommand<number>(upstash, ['SADD', key, member]);
+    if (ttlSec) {
+      await upstashCommand<number>(upstash, ['EXPIRE', key, String(ttlSec)]);
+    }
+    return added ?? 0;
+  }
+
+  const sets = getMemorySets();
+  let set = sets.get(key);
+  if (!set) {
+    set = new Set<string>();
+    sets.set(key, set);
+  }
+  const existed = set.has(member);
+  set.add(member);
+  return existed ? 0 : 1;
+}
+
+async function kvSRem(key: string, member: string): Promise<number> {
+  const upstash = getUpstashConfig();
+  if (upstash) {
+    const removed = await upstashCommand<number>(upstash, ['SREM', key, member]);
+    return removed ?? 0;
+  }
+
+  const sets = getMemorySets();
+  const set = sets.get(key);
+  if (!set) return 0;
+  const removed = set.delete(member);
+  if (set.size === 0) {
+    sets.delete(key);
+  }
+  return removed ? 1 : 0;
+}
+
+async function kvSMembers(key: string): Promise<string[]> {
+  const upstash = getUpstashConfig();
+  if (upstash) {
+    const members = await upstashCommand<string[]>(upstash, ['SMEMBERS', key]);
+    return Array.isArray(members) ? members : [];
+  }
+
+  const set = getMemorySets().get(key);
+  return set ? Array.from(set) : [];
+}
+
 function generateId(): string {
   return crypto.randomBytes(16).toString('hex');
 }
@@ -236,6 +309,25 @@ function workspaceKey(handleHash: string): string {
   return `${WORKSPACE_KEY_PREFIX}${handleHash}`;
 }
 
+function workspaceEditsKey(handleHash: string): string {
+  return `${WORKSPACE_EDITS_KEY_PREFIX}${handleHash}`;
+}
+
+function briefChangeOrdersKey(editId: string): string {
+  return `${BRIEF_CHANGE_ORDERS_KEY_PREFIX}${editId}`;
+}
+
+function parseChangeOrder(raw: string | null): ChangeOrder | null {
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    const result = ChangeOrderSchema.safeParse(parsed);
+    return result.success ? result.data : null;
+  } catch {
+    return null;
+  }
+}
+
 function parseWorkspaceAccount(raw: string | null): WorkspaceAccount | null {
   if (!raw) return null;
   try {
@@ -250,7 +342,31 @@ function parseWorkspaceAccount(raw: string | null): WorkspaceAccount | null {
 async function getWorkspaceByHandleHash(
   handleHash: string
 ): Promise<WorkspaceAccount | null> {
-  return parseWorkspaceAccount(await kvGet(workspaceKey(handleHash)));
+  const [raw, setMembers] = await Promise.all([
+    kvGet(workspaceKey(handleHash)),
+    kvSMembers(workspaceEditsKey(handleHash)),
+  ]);
+  const account = parseWorkspaceAccount(raw);
+  if (!account) return null;
+
+  // One-time migration for legacy workspaces that still hold editIds inline
+  if (account.editIds.length > 0) {
+    const merged = new Set<string>(setMembers);
+    for (const legacyId of account.editIds) {
+      if (!merged.has(legacyId)) {
+        await kvSAdd(workspaceEditsKey(handleHash), legacyId, WORKSPACE_TTL_SECONDS);
+        merged.add(legacyId);
+      }
+    }
+    account.editIds = [];
+    account.updatedAt = new Date().toISOString();
+    await saveWorkspace(account);
+    account.editIds = Array.from(merged);
+    return account;
+  }
+
+  account.editIds = Array.from(new Set(setMembers));
+  return account;
 }
 
 async function saveWorkspace(account: WorkspaceAccount): Promise<void> {
@@ -329,13 +445,14 @@ async function addEditIdToWorkspace(
   handleHash: string,
   editId: string
 ): Promise<void> {
-  const account = await getWorkspaceByHandleHash(handleHash);
-  if (!account) return;
-  if (!account.editIds.includes(editId)) {
-    account.editIds.push(editId);
-  }
-  account.updatedAt = new Date().toISOString();
-  await saveWorkspace(account);
+  await kvSAdd(workspaceEditsKey(handleHash), editId, WORKSPACE_TTL_SECONDS);
+}
+
+async function removeEditIdFromWorkspace(
+  handleHash: string,
+  editId: string
+): Promise<void> {
+  await kvSRem(workspaceEditsKey(handleHash), editId);
 }
 
 export async function createSession(
@@ -665,14 +782,164 @@ export async function deleteSessionByEditId(editId: string): Promise<boolean> {
     `${CLIENT_KEY_PREFIX}${session.clientId}`
   );
   if (session.ownerHandleHash) {
-    const account = await getWorkspaceByHandleHash(session.ownerHandleHash);
-    if (account) {
-      account.editIds = account.editIds.filter((linkedId) => linkedId !== editId);
-      account.updatedAt = new Date().toISOString();
-      await saveWorkspace(account);
+    await removeEditIdFromWorkspace(session.ownerHandleHash, editId);
+  }
+
+  // Cascade-delete any change orders linked to this brief
+  const changeOrderIds = await kvSMembers(briefChangeOrdersKey(session.editId));
+  if (changeOrderIds.length > 0) {
+    const keysToDelete: string[] = [briefChangeOrdersKey(session.editId)];
+    const existingOrders = await Promise.all(
+      changeOrderIds.map((coId) => getChangeOrderById(coId))
+    );
+    for (const coId of changeOrderIds) {
+      keysToDelete.push(`${CHANGE_ORDER_KEY_PREFIX}${coId}`);
     }
+    for (const order of existingOrders) {
+      if (order) {
+        keysToDelete.push(`${CHANGE_ORDER_TOKEN_KEY_PREFIX}${order.approvalToken}`);
+      }
+    }
+    await kvDel(...keysToDelete);
   }
   return true;
+}
+
+export async function createChangeOrder(
+  input: CreateChangeOrderInput
+): Promise<ChangeOrder | null> {
+  const session = await getSessionByEditId(input.editId);
+  if (!session) {
+    return null;
+  }
+
+  const id = generateId();
+  let approvalToken = generateId();
+  while (approvalToken === session.editId || approvalToken === id) {
+    approvalToken = generateId();
+  }
+
+  const taxPercent = input.taxPercent ?? 0;
+  const { subtotal, taxAmount, total } = computeChangeOrderTotals(
+    input.lineItems,
+    taxPercent
+  );
+  const nowIso = new Date().toISOString();
+
+  const order = ChangeOrderSchema.parse({
+    id,
+    editId: session.editId,
+    approvalToken,
+    title: input.title,
+    sourceVerdictText: input.sourceVerdictText,
+    sourceQuote: input.sourceQuote ?? null,
+    scopeStatus: input.scopeStatus,
+    currency: input.currency,
+    lineItems: input.lineItems,
+    subtotal,
+    taxPercent,
+    taxAmount,
+    total,
+    deliveryShiftDays: input.deliveryShiftDays ?? 0,
+    status: 'pending',
+    clientNote: null,
+    ownerHandleHash: session.ownerHandleHash ?? null,
+    createdAt: nowIso,
+    respondedAt: null,
+  });
+
+  await Promise.all([
+    kvSet(
+      `${CHANGE_ORDER_KEY_PREFIX}${order.id}`,
+      JSON.stringify(order),
+      SESSION_TTL_SECONDS
+    ),
+    kvSet(
+      `${CHANGE_ORDER_TOKEN_KEY_PREFIX}${order.approvalToken}`,
+      order.id,
+      SESSION_TTL_SECONDS
+    ),
+    kvSAdd(briefChangeOrdersKey(session.editId), order.id, SESSION_TTL_SECONDS),
+  ]);
+
+  return order;
+}
+
+export async function getChangeOrderById(id: string): Promise<ChangeOrder | null> {
+  if (!isValidSessionId(id)) {
+    return null;
+  }
+  return parseChangeOrder(await kvGet(`${CHANGE_ORDER_KEY_PREFIX}${id}`));
+}
+
+export async function getChangeOrderByToken(
+  token: string
+): Promise<ChangeOrder | null> {
+  if (!isValidSessionId(token)) {
+    return null;
+  }
+  const id = await kvGet(`${CHANGE_ORDER_TOKEN_KEY_PREFIX}${token}`);
+  if (!id || !isValidSessionId(id)) {
+    return null;
+  }
+  const order = await getChangeOrderById(id);
+  if (!order || order.approvalToken !== token) {
+    return null;
+  }
+  return order;
+}
+
+export async function getPublicChangeOrderByToken(
+  token: string
+): Promise<PublicChangeOrder | null> {
+  const order = await getChangeOrderByToken(token);
+  if (!order) {
+    return null;
+  }
+  return toPublicChangeOrder(order);
+}
+
+export async function listChangeOrdersByEditId(
+  editId: string
+): Promise<ChangeOrder[]> {
+  if (!isValidSessionId(editId)) {
+    return [];
+  }
+  const ids = await kvSMembers(briefChangeOrdersKey(editId));
+  if (ids.length === 0) {
+    return [];
+  }
+  const loaded = await Promise.all(ids.map((id) => getChangeOrderById(id)));
+  return loaded
+    .filter((order): order is ChangeOrder => order !== null && order.editId === editId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function respondToChangeOrder(
+  token: string,
+  decision: 'approved' | 'declined',
+  clientNote?: string | null
+): Promise<PublicChangeOrder | null> {
+  const existing = await getChangeOrderByToken(token);
+  if (!existing) {
+    return null;
+  }
+
+  const trimmedNote = clientNote?.trim() || null;
+  const updated = ChangeOrderSchema.parse({
+    ...existing,
+    status: decision,
+    clientNote: trimmedNote,
+    respondedAt: new Date().toISOString(),
+  });
+
+  await kvSet(
+    `${CHANGE_ORDER_KEY_PREFIX}${updated.id}`,
+    JSON.stringify(updated),
+    SESSION_TTL_SECONDS
+  );
+
+  return toPublicChangeOrder(updated);
 }
 
 export async function linkWorkspaceEditId(

@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { readBoundedJson } from '@/lib/http';
 import { MissingApiKeyError, UpstreamLLMError } from '@/lib/llm';
 import { runBriefPipeline } from '@/lib/pipeline';
-import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
+import { checkRateLimitAsync, getClientIp } from '@/lib/rateLimit';
 
 const AnalyzeRequestSchema = z.object({
   requestText: z.string().trim().min(5).max(8000),
@@ -12,9 +13,9 @@ const AnalyzeRequestSchema = z.object({
 });
 
 export async function POST(req: Request): Promise<Response> {
-  // 1. Sliding-window rate limit check (12 req / 60s per IP)
+  // 1. Distributed sliding-window rate limit check (12 req / 60s per IP)
   const ip = getClientIp(req);
-  const rateLimit = checkRateLimit(ip);
+  const rateLimit = await checkRateLimitAsync(ip);
   if (!rateLimit.allowed) {
     return Response.json(
       {
@@ -31,15 +32,11 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   // 2. Parse and validate JSON request body
-  let rawBody: unknown;
-  try {
-    rawBody = await req.json();
-  } catch {
-    return Response.json(
-      { error: 'Invalid JSON request body.' },
-      { status: 400 }
-    );
+  const body = await readBoundedJson(req, 128_000);
+  if (!body.ok) {
+    return Response.json({ error: body.error }, { status: 400 });
   }
+  const rawBody = body.data;
 
   const parsed = AnalyzeRequestSchema.safeParse(rawBody);
   if (!parsed.success) {

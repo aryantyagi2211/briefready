@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { buildMarkdownBrief } from '@/lib/formatter';
 import {
@@ -11,6 +11,7 @@ import {
 } from '@/lib/localHistory';
 import type { SampleRequest } from '@/lib/samples';
 import { computeReadiness } from '@/lib/readiness';
+import type { VoiceSegment } from '@/lib/voiceNote';
 import {
   BriefResultSchema,
   type BriefItem,
@@ -72,6 +73,26 @@ export function useBriefWorkspace() {
   const [sessionLinks, setSessionLinks] = useState<SessionLinks | null>(null);
   const [isCreatingLink, setIsCreatingLink] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
+  const [voiceSegments, setVoiceSegments] = useState<VoiceSegment[]>([]);
+  const [voiceAudioUrl, setVoiceAudioUrl] = useState<string | null>(null);
+  const [voiceSeekRequest, setVoiceSeekRequest] = useState<{
+    sec: number;
+    seq: number;
+  } | null>(null);
+  const voiceUrlRef = useRef<string | null>(null);
+
+  const revokeVoiceUrl = useCallback(() => {
+    if (voiceUrlRef.current) {
+      URL.revokeObjectURL(voiceUrlRef.current);
+      voiceUrlRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      revokeVoiceUrl();
+    };
+  }, [revokeVoiceUrl]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -95,88 +116,112 @@ export function useBriefWorkspace() {
     saveActiveDraft({ requestText, workType, brief });
   }, [brief, draftLoaded, requestText, workType]);
 
-  const analyze = useCallback(async () => {
-    const trimmed = requestText.trim();
-    if (trimmed.length < 5) {
-      setError('Please enter at least 5 characters describing the client request.');
-      return;
-    }
-    if (trimmed.length > 8000) {
-      setError('Request text must be 8,000 characters or fewer.');
-      return;
-    }
-
-    setIsLoading(true);
-    setError(null);
-    setActiveQuote(null);
-    setSessionLinks(null);
-    setLinkError(null);
-
-    try {
-      const response = await fetch('/api/analyze', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          requestText: trimmed,
-          workType,
-        }),
-      });
-
-      if (!response.ok) {
-        let payload: ApiErrorPayload = {};
-        try {
-          payload = (await response.json()) as ApiErrorPayload;
-        } catch {
-          // ignore JSON parse failure on error body
-        }
-
-        if (response.status === 400) {
-          setError(
-            payload.error ||
-              'Invalid request. Please check your text length (5–8,000 characters) and try again.'
-          );
-          return;
-        }
-        if (response.status === 429) {
-          const headerRetry = response.headers.get('Retry-After');
-          const retrySec =
-            payload.retryAfterSec ??
-            (headerRetry ? Number.parseInt(headerRetry, 10) : 60);
-          setError(
-            `Rate limit reached. Please wait ${Number.isFinite(retrySec) ? retrySec : 60} seconds before trying again.`
-          );
-          return;
-        }
-        if (response.status === 503) {
-          setError(
-            payload.error ||
-              'AI analysis is unavailable because GEMINI_API_KEY is not configured on the server.'
-          );
-          return;
-        }
-        if (response.status === 502) {
-          setError(
-            payload.error ||
-              'The AI service failed to respond properly. Please try again in a moment.'
-          );
-          return;
-        }
-
-        setError(payload.error || 'Something went wrong while analyzing the request.');
+  const runAnalyzeWithText = useCallback(
+    async (inputText: string) => {
+      const trimmed = inputText.trim();
+      if (trimmed.length < 5) {
+        setError('Please enter at least 5 characters describing the client request.');
+        return;
+      }
+      if (trimmed.length > 8000) {
+        setError('Request text must be 8,000 characters or fewer.');
         return;
       }
 
-      const rawData: unknown = await response.json();
-      const validated = BriefResultSchema.parse(rawData);
-      setBrief(validated);
-    } catch {
-      setError(
-        'Could not reach the server. Please check your connection and try again.'
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [requestText, workType]);
+      setIsLoading(true);
+      setError(null);
+      setActiveQuote(null);
+      setSessionLinks(null);
+      setLinkError(null);
+
+      try {
+        const response = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            requestText: trimmed,
+            workType,
+          }),
+        });
+
+        if (!response.ok) {
+          let payload: ApiErrorPayload = {};
+          try {
+            payload = (await response.json()) as ApiErrorPayload;
+          } catch {
+            // ignore JSON parse failure on error body
+          }
+
+          if (response.status === 400) {
+            setError(
+              payload.error ||
+                'Invalid request. Please check your text length (5–8,000 characters) and try again.'
+            );
+            return;
+          }
+          if (response.status === 429) {
+            const headerRetry = response.headers.get('Retry-After');
+            const retrySec =
+              payload.retryAfterSec ??
+              (headerRetry ? Number.parseInt(headerRetry, 10) : 60);
+            setError(
+              `Rate limit reached. Please wait ${Number.isFinite(retrySec) ? retrySec : 60} seconds before trying again.`
+            );
+            return;
+          }
+          if (response.status === 503) {
+            setError(
+              payload.error ||
+                'AI analysis is unavailable because GEMINI_API_KEY is not configured on the server.'
+            );
+            return;
+          }
+          if (response.status === 502) {
+            setError(
+              payload.error ||
+                'The AI service failed to respond properly. Please try again in a moment.'
+            );
+            return;
+          }
+
+          setError(payload.error || 'Something went wrong while analyzing the request.');
+          return;
+        }
+
+        const rawData: unknown = await response.json();
+        const validated = BriefResultSchema.parse(rawData);
+        setBrief(validated);
+      } catch {
+        setError(
+          'Could not reach the server. Please check your connection and try again.'
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [workType]
+  );
+
+  const analyze = useCallback(async () => {
+    await runAnalyzeWithText(requestText);
+  }, [requestText, runAnalyzeWithText]);
+
+  const analyzeVoiceTranscript = useCallback(
+    async (transcript: string, segments: VoiceSegment[], audioFile: File) => {
+      revokeVoiceUrl();
+      const nextUrl = URL.createObjectURL(audioFile);
+      voiceUrlRef.current = nextUrl;
+      setVoiceAudioUrl(nextUrl);
+      setVoiceSegments(segments);
+      setRequestText(transcript);
+      await runAnalyzeWithText(transcript);
+    },
+    [revokeVoiceUrl, runAnalyzeWithText]
+  );
+
+  const seekVoiceTo = useCallback((sec: number) => {
+    setVoiceSeekRequest((prev) => ({ sec: Math.max(0, sec), seq: (prev?.seq ?? 0) + 1 }));
+  }, []);
 
   const loadSample = useCallback((sample: SampleRequest) => {
     setRequestText(sample.text);
@@ -530,8 +575,12 @@ export function useBriefWorkspace() {
     setActiveQuote(null);
     setSessionLinks(null);
     setLinkError(null);
+    setVoiceSegments([]);
+    setVoiceAudioUrl(null);
+    setVoiceSeekRequest(null);
+    revokeVoiceUrl();
     clearActiveDraft();
-  }, []);
+  }, [revokeVoiceUrl]);
 
   return {
     requestText,
@@ -550,6 +599,11 @@ export function useBriefWorkspace() {
     linkError,
     createClientLink,
     analyze,
+    analyzeVoiceTranscript,
+    voiceSegments,
+    voiceAudioUrl,
+    voiceSeekRequest,
+    seekVoiceTo,
     loadSample,
     updateItem,
     moveItem,

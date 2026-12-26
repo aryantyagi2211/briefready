@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   CircleHelp,
   MessageSquareCheck,
+  Play,
   Plus,
   Quote,
   Trash2,
@@ -13,6 +14,11 @@ import {
 } from 'lucide-react';
 import type { ActiveQuote } from '@/hooks/useBriefWorkspace';
 import type { BriefItem, BriefResult, ItemSource, ItemStatus } from '@/lib/schema';
+import {
+  formatTimestamp,
+  matchQuoteToSegment,
+  type VoiceSegment,
+} from '@/lib/voiceNote';
 
 interface BriefBucketsProps {
   brief: BriefResult;
@@ -25,6 +31,8 @@ interface BriefBucketsProps {
   onAddItem: (status: ItemStatus, label: string, note?: string) => void;
   onDeleteItem: (status: ItemStatus, id: string) => void;
   onSelectQuote: (quote: ActiveQuote) => void;
+  voiceSegments?: readonly VoiceSegment[];
+  onSeekAudio?: (sec: number) => void;
 }
 
 const BUCKET_META: Array<{
@@ -142,6 +150,8 @@ export function BriefBuckets({
   onAddItem,
   onDeleteItem,
   onSelectQuote,
+  voiceSegments,
+  onSeekAudio,
 }: BriefBucketsProps) {
   return (
     <div className="space-y-5">
@@ -281,9 +291,16 @@ export function BriefBuckets({
                         </p>
                       )}
 
-                      {item.quote && (
-                        <div className="mt-2.5">
-                          {                          item.quote.verified &&
+                      {item.quote && (() => {
+                        const segmentMatch =
+                          voiceSegments &&
+                          voiceSegments.length > 0 &&
+                          (bucket.status === 'confirmed' || bucket.status === 'unclear')
+                            ? matchQuoteToSegment(item.quote.text, voiceSegments)
+                            : null;
+                        return (
+                        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                          {item.quote.verified &&
                           item.source !== 'client_answer' &&
                           item.quote.startIndex >= 0 &&
                           item.quote.endIndex > item.quote.startIndex ? (
@@ -331,8 +348,20 @@ export function BriefBuckets({
                               </span>
                             </div>
                           )}
+                          {segmentMatch && onSeekAudio && (
+                            <button
+                              type="button"
+                              onClick={() => onSeekAudio(segmentMatch.startSec)}
+                              className="inline-flex min-h-11 items-center gap-1 rounded-full border border-[#d6cbb8] bg-[#fbf8f1] px-3 py-1 font-mono text-xs font-semibold text-[#1e1914] transition hover:border-[#ff6b1a] hover:bg-white sm:min-h-8 sm:px-2.5"
+                              title="Play audio from this quote"
+                            >
+                              <Play className="h-3 w-3 fill-current text-[#ff6b1a]" />
+                              {formatTimestamp(segmentMatch.startSec)}
+                            </button>
+                          )}
                         </div>
-                      )}
+                        );
+                      })()}
                     </li>
                   );
                 })}

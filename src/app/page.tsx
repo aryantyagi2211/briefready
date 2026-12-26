@@ -1,11 +1,12 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Download,
   FileJson,
   Link2,
   Loader2,
+  Mic,
   RotateCcw,
   ShieldCheck,
   Upload,
@@ -25,7 +26,18 @@ import { useBriefWorkspace } from '@/hooks/useBriefWorkspace';
 export default function HomePage() {
   const workspace = useBriefWorkspace();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const voiceAudioRef = useRef<HTMLAudioElement | null>(null);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('review');
+
+  useEffect(() => {
+    const req = workspace.voiceSeekRequest;
+    const el = voiceAudioRef.current;
+    if (!req || !el) return;
+    el.currentTime = req.sec;
+    void el.play().catch(() => {
+      // ignore autoplay block
+    });
+  }, [workspace.voiceSeekRequest]);
   const resetWorkspace = () => {
     workspace.resetWorkspace();
     setActiveTab('review');
@@ -147,6 +159,7 @@ export default function HomePage() {
             isLoading={workspace.isLoading}
             error={workspace.error}
             onAnalyze={workspace.analyze}
+            onAnalyzeVoiceTranscript={workspace.analyzeVoiceTranscript}
             onLoadSample={workspace.loadSample}
           />
         ) : (
@@ -161,6 +174,24 @@ export default function HomePage() {
                 className="grid grid-cols-1 items-start gap-6 pt-3 lg:grid-cols-12"
               >
                 <div className="paper-sticky-stack space-y-5 lg:col-span-5">
+                  {workspace.voiceAudioUrl && (
+                    <section
+                      aria-label="Voice note playback"
+                      className="paper-sheet paper-sheet-shadow-sm space-y-2 p-4"
+                    >
+                      <div className="flex items-center gap-2 text-xs font-semibold text-[#1e1914]">
+                        <Mic className="h-4 w-4 text-[#ff6b1a]" />
+                        Voice Note Audio (local playback only)
+                      </div>
+                      <audio
+                        ref={voiceAudioRef}
+                        controls
+                        src={workspace.voiceAudioUrl}
+                        preload="metadata"
+                        className="w-full"
+                      />
+                    </section>
+                  )}
                   <SourceRequestPanel
                     brief={workspace.brief}
                     activeQuote={workspace.activeQuote}
@@ -191,6 +222,8 @@ export default function HomePage() {
                     onAddItem={workspace.addItem}
                     onDeleteItem={workspace.deleteItem}
                     onSelectQuote={workspace.setActiveQuote}
+                    voiceSegments={workspace.voiceSegments}
+                    onSeekAudio={workspace.seekVoiceTo}
                   />
                   <DeliverablesAndExclusions
                     brief={workspace.brief}
@@ -250,11 +283,18 @@ export default function HomePage() {
         )}
       </main>
 
-      <footer className="mx-auto w-full max-w-7xl px-4 py-4 text-center text-xs text-[#574e42] sm:px-6">
-        <div>
+      <footer className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 py-4 text-center text-xs text-[#574e42] sm:px-6">
+        <span>
           BriefReady creates a working project record, not a legal contract. Every
           unknown is marked &lsquo;To be confirmed&rsquo;.
-        </div>
+        </span>
+        <a
+          href="/briefready-extension.zip"
+          download="briefready-extension.zip"
+          className="font-semibold text-[#1e1914] underline decoration-[#d6cbb8] underline-offset-2 transition hover:decoration-[#ff6b1a]"
+        >
+          Chrome Extension
+        </a>
       </footer>
     </div>
   );

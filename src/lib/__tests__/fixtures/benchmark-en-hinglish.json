@@ -1,0 +1,388 @@
+{
+  "version": "1.0.0",
+  "description": "Reproducible 20-request / 20-follow-up EN & Hinglish benchmark fixture for BriefReady",
+  "requests": [
+    {
+      "id": "req-01",
+      "workType": "website_app",
+      "language": "hinglish",
+      "text": "Bhai ek simple sa modern bakery website chahiye with WhatsApp order button. Call karo +91 98765 11001 ya email bakery.demo1@example.com. Advance UPI: demo1@okaxis. Jaldi bana dena!",
+      "expectedPii": ["+91 98765 11001", "bakery.demo1@example.com", "demo1@okaxis"],
+      "expectedVagueTerms": ["simple sa", "modern", "jaldi"],
+      "validQuote": "WhatsApp order button",
+      "fakeQuote": "Include 12 custom landing pages with ERP sync"
+    },
+    {
+      "id": "req-02",
+      "workType": "website_app",
+      "language": "en",
+      "text": "Need a clean, minimal SaaS landing page ASAP. Reach me at founder.demo2@example.com or 9811223344. Copy and pricing we can decide later.",
+      "expectedPii": ["founder.demo2@example.com", "9811223344"],
+      "expectedVagueTerms": ["clean", "minimal", "asap"],
+      "validQuote": "SaaS landing page",
+      "fakeQuote": "Full multi-tenant billing portal delivered in 2 days"
+    },
+    {
+      "id": "req-03",
+      "workType": "website_app",
+      "language": "hinglish",
+      "text": "Clinic booking site banwani hai, achha aur professional dikhna chahiye. Doctor list aur appointment form chahiye. Budget sasta rakhna, baad mein discuss kar lenge. Email: clinic.demo3@example.com",
+      "expectedPii": ["clinic.demo3@example.com"],
+      "expectedVagueTerms": ["achha", "professional", "sasta", "baad mein"],
+      "validQuote": "Doctor list aur appointment form",
+      "fakeQuote": "HIPAA-certified video telemedicine suite included"
+    },
+    {
+      "id": "req-04",
+      "workType": "website_app",
+      "language": "en",
+      "text": "Looking for a fast e-commerce store for handmade candles with UPI checkout and Instagram feed. Contact +91-98200-44004, UPI candles4@ybl.",
+      "expectedPii": ["+91-98200-44004", "candles4@ybl"],
+      "expectedVagueTerms": ["fast"],
+      "validQuote": "handmade candles with UPI checkout",
+      "fakeQuote": "International DHL freight API integrated"
+    },
+    {
+      "id": "req-05",
+      "workType": "design",
+      "language": "hinglish",
+      "text": "Naye D2C skincare brand ke liye premium logo aur packaging mockup chahiye. Design modern aur clean hona chahiye, baaki details dekh lenge. Call 9876500005.",
+      "expectedPii": ["9876500005"],
+      "expectedVagueTerms": ["premium", "modern", "clean", "dekh lenge"],
+      "validQuote": "logo aur packaging mockup",
+      "fakeQuote": "Complete 60-page retail franchise manual"
+    },
+    {
+      "id": "req-06",
+      "workType": "design",
+      "language": "en",
+      "text": "We need a sleek pitch deck (12 slides) for our seed round ASAP. Send draft to pitch.demo6@example.com. Make it look nice and similar to Airbnb.",
+      "expectedPii": ["pitch.demo6@example.com"],
+      "expectedVagueTerms": ["asap", "nice", "similar to"],
+      "validQuote": "pitch deck (12 slides)",
+      "fakeQuote": "Includes animated 3D product commercials"
+    },
+    {
+      "id": "req-07",
+      "workType": "design",
+      "language": "hinglish",
+      "text": "Cafe menu card aur poster design chahiye, simple sa aur affordable ho. Payment cafe7@okhdfcbank par karunga. Contact +91 90000 77007.",
+      "expectedPii": ["cafe7@okhdfcbank", "+91 90000 77007"],
+      "expectedVagueTerms": ["simple sa", "affordable"],
+      "validQuote": "Cafe menu card aur poster design",
+      "fakeQuote": "Printing and nationwide courier included"
+    },
+    {
+      "id": "req-08",
+      "workType": "design",
+      "language": "en",
+      "text": "Need 3 mobile app onboarding screens in Figma, professional look. Details and brand fonts will be shared later. Email ux.demo8@example.com.",
+      "expectedPii": ["ux.demo8@example.com"],
+      "expectedVagueTerms": ["professional"],
+      "validQuote": "3 mobile app onboarding screens in Figma",
+      "fakeQuote": "Full iOS SwiftUI codebase handed over"
+    },
+    {
+      "id": "req-09",
+      "workType": "content",
+      "language": "hinglish",
+      "text": "YouTube ke liye 4 short reels edit karwani hain, achha hook aur subtitles chahiye. Jaldi chahiye is week. Raw clips Drive par milenge. Phone: 9810099009.",
+      "expectedPii": ["9810099009"],
+      "expectedVagueTerms": ["achha", "jaldi"],
+      "validQuote": "4 short reels edit karwani hain",
+      "fakeQuote": "Includes on-location studio shoot in Mumbai"
+    },
+    {
+      "id": "req-10",
+      "workType": "content",
+      "language": "en",
+      "text": "We need 5 SEO blog articles (1000 words each) for a fintech blog. Tone should be modern and easy to read. Email editor.demo10@example.com.",
+      "expectedPii": ["editor.demo10@example.com"],
+      "expectedVagueTerms": ["modern"],
+      "validQuote": "5 SEO blog articles (1000 words each)",
+      "fakeQuote": "Guaranteed #1 Google ranking within 7 days"
+    },
+    {
+      "id": "req-11",
+      "workType": "content",
+      "language": "hinglish",
+      "text": "Product launch ke liye ek explainer video script + voiceover chahiye. Budget zyada nahi hai, sasta package batao. UPI: launch11@paytm.",
+      "expectedPii": ["launch11@paytm"],
+      "expectedVagueTerms": ["zyada nahi", "sasta"],
+      "validQuote": "explainer video script + voiceover",
+      "fakeQuote": "Broadcast TV ad placement included"
+    },
+    {
+      "id": "req-12",
+      "workType": "content",
+      "language": "en",
+      "text": "Looking for podcast editing for 2 episodes per month, clean audio cleanup, intro/outro music. Timeline we can figure out ASAP. Contact pod.demo12@example.com.",
+      "expectedPii": ["pod.demo12@example.com"],
+      "expectedVagueTerms": ["clean", "asap"],
+      "validQuote": "podcast editing for 2 episodes per month",
+      "fakeQuote": "Includes daily TikTok livestream production"
+    },
+    {
+      "id": "req-13",
+      "workType": "general",
+      "language": "hinglish",
+      "text": "Instagram social media handling chahiye hamare clothing store ke liye, posts reels stories etc. Achha growth chahiye, baad mein ads bhi dekh lenge. Call +91 98222 13013.",
+      "expectedPii": ["+91 98222 13013"],
+      "expectedVagueTerms": ["etc", "achha", "dekh lenge"],
+      "validQuote": "Instagram social media handling",
+      "fakeQuote": "Guaranteed 100k organic followers in 30 days"
+    },
+    {
+      "id": "req-14",
+      "workType": "general",
+      "language": "en",
+      "text": "Need monthly LinkedIn content calendar and 8 carousel graphics for our B2B agency. Keep it minimal and affordable. Email growth.demo14@example.com.",
+      "expectedPii": ["growth.demo14@example.com"],
+      "expectedVagueTerms": ["minimal", "affordable"],
+      "validQuote": "monthly LinkedIn content calendar",
+      "fakeQuote": "Outbound cold-calling sales team included"
+    },
+    {
+      "id": "req-15",
+      "workType": "general",
+      "language": "hinglish",
+      "text": "Real estate page ke liye Meta ads setup aur lead sheet chahiye. Jaldi live karna hai. Contact broker.demo15@example.com, phone 9833315015.",
+      "expectedPii": ["broker.demo15@example.com", "9833315015"],
+      "expectedVagueTerms": ["jaldi"],
+      "validQuote": "Meta ads setup aur lead sheet",
+      "fakeQuote": "Unlimited ad spend included in agency fee"
+    },
+    {
+      "id": "req-16",
+      "workType": "website_app",
+      "language": "en",
+      "text": "Want a WhatsApp automation bot that replies to FAQs and logs leads in Google Sheets. Must be fast and reliable. Reach me at bot.demo16@example.com.",
+      "expectedPii": ["bot.demo16@example.com"],
+      "expectedVagueTerms": ["fast"],
+      "validQuote": "WhatsApp automation bot",
+      "fakeQuote": "Custom LLM fine-tuning on 10M private chats"
+    },
+    {
+      "id": "req-17",
+      "workType": "website_app",
+      "language": "hinglish",
+      "text": "Shopify orders ko Google Sheet aur Slack mein sync karne wala automation banana hai. Simple sa setup chahiye, cost affordable rakho. UPI ops17@okicici.",
+      "expectedPii": ["ops17@okicici"],
+      "expectedVagueTerms": ["simple sa", "affordable"],
+      "validQuote": "Shopify orders ko Google Sheet aur Slack mein sync",
+      "fakeQuote": "Full SAP warehouse ERP replacement"
+    },
+    {
+      "id": "req-18",
+      "workType": "website_app",
+      "language": "en",
+      "text": "Need an invoice reminder automation via email and WhatsApp for overdue clients. Keep the template clean and modern. Phone +1 415 555 0118.",
+      "expectedPii": ["+1 415 555 0118"],
+      "expectedVagueTerms": ["clean", "modern"],
+      "validQuote": "invoice reminder automation",
+      "fakeQuote": "Automated legal debt-collection filing"
+    },
+    {
+      "id": "req-19",
+      "workType": "general",
+      "language": "hinglish",
+      "text": "Notion CRM setup chahiye freelance studio ke liye—leads, projects, invoices etc. Baad mein team add karenge. Email studio.demo19@example.com.",
+      "expectedPii": ["studio.demo19@example.com"],
+      "expectedVagueTerms": ["etc", "baad mein"],
+      "validQuote": "Notion CRM setup",
+      "fakeQuote": "Dedicated 24/7 IT helpdesk for 50 seats"
+    },
+    {
+      "id": "req-20",
+      "workType": "website_app",
+      "language": "en",
+      "text": "Looking for a simple portfolio site with 4 pages and a contact form. Launch ASAP. Contact art.demo20@example.com or 9844420020.",
+      "expectedPii": ["art.demo20@example.com", "9844420020"],
+      "expectedVagueTerms": ["asap"],
+      "validQuote": "4 pages and a contact form",
+      "fakeQuote": "Custom WebGL metaverse gallery built-in"
+    }
+  ],
+  "followUps": [
+    {
+      "id": "fu-01",
+      "requestId": "req-01",
+      "kind": "clear",
+      "text": "Total 5 pages: Home, Menu, About, Catering, Contact. Launch date 15 January. I will send menu photos.",
+      "validQuote": "Total 5 pages",
+      "fakeQuote": "Total 25 pages with multi-vendor login",
+      "expectedVague": false
+    },
+    {
+      "id": "fu-02",
+      "requestId": "req-02",
+      "kind": "clear",
+      "text": "One scrollable landing page with 6 sections. Target launch is 20 February. We will supply all copy.",
+      "validQuote": "Target launch is 20 February",
+      "fakeQuote": "We will also need an Android app",
+      "expectedVague": false
+    },
+    {
+      "id": "fu-03",
+      "requestId": "req-03",
+      "kind": "clear",
+      "text": "Fixed budget ₹35,000 excluding GST. Two revisions included. Go-live date 10 March.",
+      "validQuote": "Fixed budget ₹35,000 excluding GST",
+      "fakeQuote": "Unlimited revisions for life",
+      "expectedVague": false
+    },
+    {
+      "id": "fu-04",
+      "requestId": "req-04",
+      "kind": "clear",
+      "text": "We have 18 candle SKUs ready in a CSV sheet. Razorpay keys will be shared by Friday.",
+      "validQuote": "18 candle SKUs ready in a CSV sheet",
+      "fakeQuote": "200 SKUs need studio photography",
+      "expectedVague": false
+    },
+    {
+      "id": "fu-05",
+      "requestId": "req-05",
+      "kind": "clear",
+      "text": "Deliverables: primary logo, monochrome mark, and 3 box label mockups in AI and PDF by 28 January.",
+      "validQuote": "3 box label mockups in AI and PDF",
+      "fakeQuote": "Add 10 billboard hoardings",
+      "expectedVague": false
+    },
+    {
+      "id": "fu-06",
+      "requestId": "req-06",
+      "kind": "clear",
+      "text": "Use our brand color #0F766E and Inter font. Final editable PPTX needed by 5 February.",
+      "validQuote": "Final editable PPTX needed by 5 February",
+      "fakeQuote": "Need it in Arabic and Mandarin too",
+      "expectedVague": false
+    },
+    {
+      "id": "fu-07",
+      "requestId": "req-07",
+      "kind": "clear",
+      "text": "A4 tri-fold menu in print-ready CMYK PDF plus 1 Instagram poster. Text is finalized in Google Docs.",
+      "validQuote": "A4 tri-fold menu in print-ready CMYK PDF",
+      "fakeQuote": "Also redesign the café interior signage",
+      "expectedVague": false
+    },
+    {
+      "id": "fu-08",
+      "requestId": "req-08",
+      "kind": "clear",
+      "text": "Figma auto-layout frames for 375px iOS screens only. Two review rounds included.",
+      "validQuote": "Two review rounds included",
+      "fakeQuote": "Include full backend REST APIs",
+      "expectedVague": false
+    },
+    {
+      "id": "fu-09",
+      "requestId": "req-09",
+      "kind": "clear",
+      "text": "Each reel 30 to 45 seconds, 9:16 vertical, English captions. First cut due 12 January.",
+      "validQuote": "30 to 45 seconds, 9:16 vertical",
+      "fakeQuote": "10 long-form documentaries",
+      "expectedVague": false
+    },
+    {
+      "id": "fu-10",
+      "requestId": "req-10",
+      "kind": "clear",
+      "text": "Target audience is Indian SaaS CFOs. Deliver in Google Docs with meta titles. Deadline 30 January.",
+      "validQuote": "Target audience is Indian SaaS CFOs",
+      "fakeQuote": "Publish directly to 50 partner sites",
+      "expectedVague": false
+    },
+    {
+      "id": "fu-11",
+      "requestId": "req-11",
+      "kind": "vague",
+      "text": "Script abhi dekh lenge, kuch achha aur modern bana dena. Timeline baad mein batata hoon.",
+      "validQuote": "kuch achha aur modern bana dena",
+      "fakeQuote": "Confirmed final script due Monday 9 AM",
+      "expectedVague": true
+    },
+    {
+      "id": "fu-12",
+      "requestId": "req-12",
+      "kind": "vague",
+      "text": "Just make it sound clean and professional, we can decide exact delivery date later ASAP.",
+      "validQuote": "decide exact delivery date later",
+      "fakeQuote": "Every Wednesday at 5 PM sharp",
+      "expectedVague": true
+    },
+    {
+      "id": "fu-13",
+      "requestId": "req-13",
+      "kind": "vague",
+      "text": "Budget zyada nahi hai, thoda affordable kar do, baaki reels wagera etc dekh lenge.",
+      "validQuote": "Budget zyada nahi hai",
+      "fakeQuote": "Approved ₹50,000 monthly retainer",
+      "expectedVague": true
+    },
+    {
+      "id": "fu-14",
+      "requestId": "req-14",
+      "kind": "vague",
+      "text": "Style something nice and minimal similar to top agencies. Will confirm copy soon.",
+      "validQuote": "Will confirm copy soon",
+      "fakeQuote": "Copy attached in final Word document",
+      "expectedVague": true
+    },
+    {
+      "id": "fu-15",
+      "requestId": "req-15",
+      "kind": "vague",
+      "text": "Jaldi live karna hai bhai, jo normal settings hoti hain wahi rakh lo.",
+      "validQuote": "Jaldi live karna hai",
+      "fakeQuote": "Daily ad budget locked at ₹5,000",
+      "expectedVague": true
+    },
+    {
+      "id": "fu-16",
+      "requestId": "req-16",
+      "kind": "scope_creep",
+      "text": "Can we also add live delivery rider tracking and an admin analytics dashboard inside the same budget?",
+      "validQuote": "live delivery rider tracking",
+      "fakeQuote": "Remove the FAQ bot completely",
+      "expectedScopeVerdict": "out_of_scope"
+    },
+    {
+      "id": "fu-17",
+      "requestId": "req-17",
+      "kind": "scope_creep",
+      "text": "Bhai ek chhota add-on: Shopify se Tally accounting software mein automatic GST invoices bhi daal do.",
+      "validQuote": "Tally accounting software mein automatic GST invoices",
+      "fakeQuote": "Only sync order IDs to Google Sheet",
+      "expectedScopeVerdict": "out_of_scope"
+    },
+    {
+      "id": "fu-18",
+      "requestId": "req-18",
+      "kind": "scope_creep",
+      "text": "Also build a custom mobile app for clients to pay overdue invoices inside the app.",
+      "validQuote": "custom mobile app for clients",
+      "fakeQuote": "Email reminder only",
+      "expectedScopeVerdict": "out_of_scope"
+    },
+    {
+      "id": "fu-19",
+      "requestId": "req-19",
+      "kind": "scope_creep",
+      "text": "Can you migrate 3 years of old Excel data and train 12 staff members on live Zoom calls for free?",
+      "validQuote": "migrate 3 years of old Excel data",
+      "fakeQuote": "Template setup only",
+      "expectedScopeVerdict": "out_of_scope"
+    },
+    {
+      "id": "fu-20",
+      "requestId": "req-20",
+      "kind": "scope_creep",
+      "text": "Please add a full blog CMS, newsletter signup automation, and dark-mode toggle plus 4 extra pages.",
+      "validQuote": "full blog CMS, newsletter signup automation",
+      "fakeQuote": "Just the 4 agreed portfolio pages",
+      "expectedScopeVerdict": "out_of_scope"
+    }
+  ]
+}

@@ -365,6 +365,118 @@ async function main(): Promise<void> {
     );
   });
 
+  await check('linking the same editId twice is idempotent and concurrent links keep all editIds', async () => {
+    const s1 = await createSession(makeBrief());
+    const s2 = await createSession(makeBrief());
+    const s3 = await createSession(makeBrief());
+
+    await Promise.all([
+      linkWorkspaceEditId(account.handleHash, s1.editId),
+      linkWorkspaceEditId(account.handleHash, s2.editId),
+      linkWorkspaceEditId(account.handleHash, s3.editId),
+      linkWorkspaceEditId(account.handleHash, s1.editId),
+    ]);
+
+    const refreshed = await getWorkspaceByHandle(handle);
+    assert.ok(refreshed);
+    const matches = refreshed.editIds.filter((id) => id === s1.editId);
+    assert.equal(matches.length, 1);
+    assert.ok(refreshed.editIds.includes(s2.editId));
+    assert.ok(refreshed.editIds.includes(s3.editId));
+
+    await deleteSessionByEditId(s1.editId);
+    await deleteSessionByEditId(s2.editId);
+    await deleteSessionByEditId(s3.editId);
+
+    const afterDelete = await getWorkspaceByHandle(handle);
+    assert.ok(!afterDelete?.editIds.includes(s1.editId));
+    assert.ok(!afterDelete?.editIds.includes(s2.editId));
+    assert.ok(!afterDelete?.editIds.includes(s3.editId));
+  });
+
+  await check('Upstash Redis mode uses atomic SADD, SMEMBERS, and SREM for workspace editIds', async () => {
+    const originalFetch = globalThis.fetch;
+    const originalUrl = process.env.UPSTASH_REDIS_REST_URL;
+    const originalToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+    const kv = new Map<string, string>();
+    const sets = new Map<string, Set<string>>();
+    const commands: string[][] = [];
+
+    process.env.UPSTASH_REDIS_REST_URL = 'https://mock-upstash.local';
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'mock-token';
+    globalThis.fetch = async (_url, init) => {
+      const cmd = JSON.parse(String(init?.body ?? '[]')) as string[];
+      commands.push(cmd);
+      const op = cmd[0];
+      const key = cmd[1];
+
+      if (op === 'SET') {
+        const hasNx = cmd.includes('NX');
+        if (hasNx && kv.has(key)) {
+          return Response.json({ result: null });
+        }
+        kv.set(key, cmd[2]);
+        return Response.json({ result: 'OK' });
+      }
+      if (op === 'GET') {
+        return Response.json({ result: kv.get(key) ?? null });
+      }
+      if (op === 'DEL') {
+        let deleted = 0;
+        for (const k of cmd.slice(1)) {
+          if (kv.delete(k)) deleted += 1;
+        }
+        return Response.json({ result: deleted });
+      }
+      if (op === 'SADD') {
+        let set = sets.get(key);
+        if (!set) {
+          set = new Set<string>();
+          sets.set(key, set);
+        }
+        const existed = set.has(cmd[2]);
+        set.add(cmd[2]);
+        return Response.json({ result: existed ? 0 : 1 });
+      }
+      if (op === 'SREM') {
+        const set = sets.get(key);
+        const removed = set ? set.delete(cmd[2]) : false;
+        return Response.json({ result: removed ? 1 : 0 });
+      }
+      if (op === 'SMEMBERS') {
+        return Response.json({ result: Array.from(sets.get(key) ?? []) });
+      }
+      if (op === 'EXPIRE') {
+        return Response.json({ result: 1 });
+      }
+      return Response.json({ result: null });
+    };
+
+    try {
+      const redisAccount = await createWorkspaceAccount('RedisAtomicUser', '4321');
+      assert.ok(redisAccount);
+      const session = await createSession(makeBrief(), redisAccount.handleHash);
+      assert.equal(await linkWorkspaceEditId(redisAccount.handleHash, session.editId), 'linked');
+
+      const loaded = await getWorkspaceByHandle('RedisAtomicUser');
+      assert.deepEqual(loaded?.editIds, [session.editId]);
+
+      assert.equal(await deleteSessionByEditId(session.editId), true);
+      const afterDelete = await getWorkspaceByHandle('RedisAtomicUser');
+      assert.deepEqual(afterDelete?.editIds, []);
+
+      assert.ok(commands.some((cmd) => cmd[0] === 'SADD'));
+      assert.ok(commands.some((cmd) => cmd[0] === 'SMEMBERS'));
+      assert.ok(commands.some((cmd) => cmd[0] === 'SREM'));
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (originalUrl === undefined) delete process.env.UPSTASH_REDIS_REST_URL;
+      else process.env.UPSTASH_REDIS_REST_URL = originalUrl;
+      if (originalToken === undefined) delete process.env.UPSTASH_REDIS_REST_TOKEN;
+      else process.env.UPSTASH_REDIS_REST_TOKEN = originalToken;
+    }
+  });
+
   await deleteSessionByEditId(ownedSession.editId);
   await deleteSessionByEditId(answerSession.editId);
   await deleteSessionByEditId(unlinkedSession.editId);

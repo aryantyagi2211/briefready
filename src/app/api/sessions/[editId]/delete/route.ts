@@ -1,4 +1,4 @@
-import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
+import { checkRateLimitAsync, getClientIp } from '@/lib/rateLimit';
 import { isValidSessionId } from '@/lib/sessionSchema';
 import { deleteSessionByEditId } from '@/lib/sessionStore';
 
@@ -6,7 +6,7 @@ export async function POST(
   req: Request,
   context: { params: Promise<{ editId: string }> }
 ): Promise<Response> {
-  const rateLimit = checkRateLimit(getClientIp(req));
+  const rateLimit = await checkRateLimitAsync(getClientIp(req));
   if (!rateLimit.allowed) {
     return Response.json(
       {

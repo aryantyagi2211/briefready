@@ -4,10 +4,15 @@ import { runBriefPipeline, type ProposalFn } from '../pipeline';
 import {
   callStructuredGemini,
   LLMProposalSchema,
+  REQUEST_TIMEOUT_MS,
   UpstreamLLMError,
 } from '../llm';
-import { checkRateLimit } from '../rateLimit';
+import { runMergeReplyPipeline, type MergeProposalFn } from '../mergeReply';
+import { checkRateLimit, checkRateLimitAsync } from '../rateLimit';
 import { BriefResultSchema } from '../schema';
+import { POST as analyzePost } from '../../app/api/analyze/route';
+import { POST as mergeReplyPost } from '../../app/api/merge-reply/route';
+import { POST as scopeGuardPost } from '../../app/api/scope-guard/route';
 
 let passed = 0;
 
@@ -384,6 +389,185 @@ async function main(): Promise<void> {
         assert.equal(requestCount, 1);
       }
     );
+  });
+
+  // 7. REQUEST_TIMEOUT_MS is raised to 25s
+  await check('REQUEST_TIMEOUT_MS is 25000ms for Gemini cold-start resilience', () => {
+    assert.equal(REQUEST_TIMEOUT_MS, 25_000);
+  });
+
+  // 8. Distributed atomic rate limiter uses Redis INCR + EXPIRE and falls back on outage
+  await check('checkRateLimitAsync uses Redis INCR/EXPIRE, blocks #13, and falls back when Redis errors', async () => {
+    const originalFetch = globalThis.fetch;
+    const originalUrl = process.env.UPSTASH_REDIS_REST_URL;
+    const originalToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+    const counts = new Map<string, number>();
+    const commands: string[][] = [];
+
+    process.env.UPSTASH_REDIS_REST_URL = 'https://mock-upstash.local';
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'mock-token';
+    globalThis.fetch = async (_url, init) => {
+      const cmd = JSON.parse(String(init?.body ?? '[]')) as string[];
+      commands.push(cmd);
+      if (cmd[0] === 'INCR') {
+        const next = (counts.get(cmd[1]) ?? 0) + 1;
+        counts.set(cmd[1], next);
+        return jsonResponse({ result: next }, 200);
+      }
+      if (cmd[0] === 'EXPIRE') {
+        return jsonResponse({ result: 1 }, 200);
+      }
+      return jsonResponse({ result: null }, 200);
+    };
+
+    try {
+      const ip = `redis-ip-${Date.now()}`;
+      for (let i = 1; i <= 12; i += 1) {
+        const res = await checkRateLimitAsync(ip);
+        assert.equal(res.allowed, true);
+      }
+      const blocked = await checkRateLimitAsync(ip);
+      assert.equal(blocked.allowed, false);
+      assert.ok(blocked.retryAfterSec >= 1 && blocked.retryAfterSec <= 60);
+      assert.equal(commands.filter((c) => c[0] === 'EXPIRE').length, 1);
+
+      // Simulate Redis outage -> falls back gracefully to in-memory limiter
+      globalThis.fetch = async () => {
+        throw new Error('ECONNREFUSED');
+      };
+      const fallbackRes = await checkRateLimitAsync(`fallback-ip-${Date.now()}`);
+      assert.equal(fallbackRes.allowed, true);
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (originalUrl === undefined) delete process.env.UPSTASH_REDIS_REST_URL;
+      else process.env.UPSTASH_REDIS_REST_URL = originalUrl;
+      if (originalToken === undefined) delete process.env.UPSTASH_REDIS_REST_TOKEN;
+      else process.env.UPSTASH_REDIS_REST_TOKEN = originalToken;
+    }
+  });
+
+  // 9. API routes return clean 400 JSON errors on empty, malformed, and oversized bodies
+  await check('analyze, merge-reply, and scope-guard return 400 JSON on empty, malformed, and oversized bodies', async () => {
+    const routes = [
+      { name: 'analyze', handler: analyzePost, maxBytes: 128_000 },
+      { name: 'merge-reply', handler: mergeReplyPost, maxBytes: 256_000 },
+      { name: 'scope-guard', handler: scopeGuardPost, maxBytes: 256_000 },
+    ];
+
+    for (const route of routes) {
+      const cases = [
+        { label: 'empty', body: '' },
+        { label: 'malformed', body: '{bad json' },
+        { label: 'oversized', body: JSON.stringify({ data: 'x'.repeat(route.maxBytes + 100) }) },
+      ];
+
+      for (let i = 0; i < cases.length; i += 1) {
+        const testCase = cases[i];
+        const req = new Request(`http://localhost/api/${route.name}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-forwarded-for': `bad-input-${route.name}-${i}-${Date.now()}`,
+          },
+          body: testCase.body,
+        });
+        const res = await route.handler(req);
+        assert.equal(res.status, 400, `${route.name} (${testCase.label}) should return 400`);
+        const json = (await res.json()) as { error?: unknown };
+        assert.equal(typeof json.error, 'string');
+      }
+    }
+  });
+
+  // 10. Merge reply matches messy replies via questionItemMatcher ONLY when quote is verified
+  await check('runMergeReplyPipeline matches mismatched IDs via questionItemMatcher only for verified quotes', async () => {
+    const baseBrief = BriefResultSchema.parse({
+      workType: 'website_app',
+      originalRequest: 'Need a bakery website.',
+      confirmed: [],
+      unclear: [
+        {
+          id: 'item-deadline-1',
+          category: 'deadline',
+          label: 'Target launch deadline',
+          status: 'unclear',
+          note: 'To be confirmed',
+          quote: null,
+          source: 'original_request',
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+      missing: [],
+      vagueTerms: [],
+      deliverables: [],
+      notIncluded: [],
+      questions: [
+        {
+          id: 'q-deadline',
+          priority: 1,
+          question: 'When should the launch happen?',
+        },
+      ],
+      meta: {
+        createdAt: new Date().toISOString(),
+        verifiedQuoteCount: 0,
+        droppedQuoteCount: 0,
+      },
+    });
+
+    const verifiedMergeFn: MergeProposalFn = async () => ({
+      proposal: {
+        updates: [
+          {
+            itemId: 'wrong-id-999',
+            questionId: 'q-deadline',
+            newStatus: 'confirmed',
+            answerText: 'Launch on 15 January',
+            quoteText: 'launch on 15 January',
+          },
+        ],
+        stillUnansweredQuestionIds: [],
+      },
+      modelUsed: 'mock-merge',
+    });
+
+    const verifiedResult = await runMergeReplyPipeline(
+      baseBrief,
+      'Okay we can launch on 15 January confirmed.',
+      verifiedMergeFn
+    );
+    assert.equal(verifiedResult.mergeSummary.updatedCount, 1);
+    assert.equal(verifiedResult.mergeSummary.confirmedCount, 1);
+    assert.equal(verifiedResult.brief.confirmed[0]?.id, 'item-deadline-1');
+
+    const unverifiedMergeFn: MergeProposalFn = async () => ({
+      proposal: {
+        updates: [
+          {
+            itemId: 'wrong-id-999',
+            questionId: 'q-deadline',
+            newStatus: 'confirmed',
+            answerText: 'Launch tomorrow',
+            quoteText: 'completely invented quote not in reply',
+          },
+        ],
+        stillUnansweredQuestionIds: [],
+      },
+      modelUsed: 'mock-merge',
+    });
+
+    const unverifiedResult = await runMergeReplyPipeline(
+      baseBrief,
+      'Thanks, I will check and reply later.',
+      unverifiedMergeFn
+    );
+    assert.equal(unverifiedResult.mergeSummary.confirmedCount, 0);
+    assert.equal(unverifiedResult.mergeSummary.droppedQuotes, 1);
+    assert.equal(unverifiedResult.brief.confirmed.length, 0);
+    // Original open item must NOT be overwritten by an unverified quote fallback
+    const originalItem = unverifiedResult.brief.unclear.find((i) => i.id === 'item-deadline-1');
+    assert.ok(originalItem);
+    assert.equal(originalItem.clientAnswer, undefined);
   });
 
   console.log(`\nALL ${passed} API PIPELINE CHECKS PASSED!`);

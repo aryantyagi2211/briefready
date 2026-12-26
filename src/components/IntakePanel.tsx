@@ -1,16 +1,20 @@
 'use client';
 
+import { useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
   Lock,
   Loader2,
+  Mic,
   ShieldCheck,
   Sparkles,
   UserX,
 } from 'lucide-react';
+import { VoiceNoteIntake } from '@/components/VoiceNoteIntake';
 import { SAMPLE_REQUESTS, type SampleRequest } from '@/lib/samples';
 import type { WorkTypeSelection } from '@/hooks/useBriefWorkspace';
+import type { VoiceSegment } from '@/lib/voiceNote';
 
 interface IntakePanelProps {
   requestText: string;
@@ -20,6 +24,11 @@ interface IntakePanelProps {
   isLoading: boolean;
   error: string | null;
   onAnalyze: () => void;
+  onAnalyzeVoiceTranscript?: (
+    transcript: string,
+    segments: VoiceSegment[],
+    audioFile: File
+  ) => void;
   onLoadSample: (sample: SampleRequest) => void;
 }
 
@@ -45,8 +54,10 @@ export function IntakePanel({
   isLoading,
   error,
   onAnalyze,
+  onAnalyzeVoiceTranscript,
   onLoadSample,
 }: IntakePanelProps) {
+  const [intakeMode, setIntakeMode] = useState<'text' | 'voice'>('text');
   const charCount = requestText.length;
   const trimmedLen = requestText.trim().length;
   const isLengthValid = trimmedLen >= 5 && trimmedLen <= 8000;
@@ -118,6 +129,48 @@ export function IntakePanel({
           </div>
         </div>
 
+        {/* Input mode toggle: Paste Text vs Voice Note (Beta) */}
+        <div
+          role="tablist"
+          aria-label="Choose input method"
+          className="flex flex-wrap gap-2"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={intakeMode === 'text'}
+            onClick={() => setIntakeMode('text')}
+            className={`inline-flex min-h-11 items-center gap-1.5 rounded-md border px-3.5 py-2 text-xs font-semibold transition ${
+              intakeMode === 'text'
+                ? 'border-[#1e1914] bg-[#1e1914] text-white'
+                : 'border-[#d6cbb8] bg-[#f3ece0] text-[#1e1914] hover:bg-[#efe4ce]'
+            }`}
+          >
+            Paste Text
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={intakeMode === 'voice'}
+            onClick={() => setIntakeMode('voice')}
+            className={`inline-flex min-h-11 items-center gap-1.5 rounded-md border px-3.5 py-2 text-xs font-semibold transition ${
+              intakeMode === 'voice'
+                ? 'border-[#1e1914] bg-[#1e1914] text-white'
+                : 'border-[#d6cbb8] bg-[#f3ece0] text-[#1e1914] hover:bg-[#efe4ce]'
+            }`}
+          >
+            <Mic className="h-3.5 w-3.5 text-[#ff6b1a]" />
+            Voice Note (Beta)
+          </button>
+        </div>
+
+        {intakeMode === 'voice' && onAnalyzeVoiceTranscript ? (
+          <VoiceNoteIntake
+            isAnalyzing={isLoading}
+            onUseTranscript={onAnalyzeVoiceTranscript}
+          />
+        ) : (
+        <>
         {/* Textarea */}
         <div>
           <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -170,6 +223,8 @@ export function IntakePanel({
             ))}
           </div>
         </div>
+        </>
+        )}
 
         {/* Privacy strip */}
         <div className="flex items-start gap-2.5 text-xs leading-relaxed text-[#574e42]">
@@ -192,6 +247,7 @@ export function IntakePanel({
         )}
 
         {/* Primary CTA */}
+        {intakeMode === 'text' && (
         <button
           type="button"
           onClick={onAnalyze}
@@ -210,6 +266,7 @@ export function IntakePanel({
             </>
           )}
         </button>
+        )}
         </article>
       </section>
 

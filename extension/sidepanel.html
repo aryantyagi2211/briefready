@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BriefReady Side Panel</title>
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body>
+    <header class="sp-header">
+      <div class="sp-brand">
+        <span class="sp-logo" aria-hidden="true">B</span>
+        <div>
+          <h1>BriefReady</h1>
+          <p class="sp-subtitle">Active-tab only · Zero scraping</p>
+        </div>
+      </div>
+      <button
+        type="button"
+        id="settings-toggle"
+        class="btn btn-ghost btn-sm"
+        aria-expanded="false"
+        aria-controls="settings-panel"
+      >
+        Settings
+      </button>
+    </header>
+
+    <section id="settings-panel" class="card settings-card" hidden>
+      <div class="field">
+        <label for="api-base-url">API Base URL</label>
+        <input
+          type="url"
+          id="api-base-url"
+          placeholder="https://usebriefready.vercel.app"
+          autocomplete="off"
+        />
+        <div class="chip-row">
+          <button type="button" id="preset-prod" class="chip">Production</button>
+          <button type="button" id="preset-local" class="chip">Localhost:3000</button>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="field">
+        <div class="row-between">
+          <label for="ws-handle">My Briefs Workspace Key (optional)</label>
+          <span id="ws-status" class="badge badge-muted">Not connected</span>
+        </div>
+        <input
+          type="text"
+          id="ws-handle"
+          placeholder="Handle (case-sensitive, e.g. Aryan)"
+          autocomplete="off"
+        />
+        <input
+          type="password"
+          id="ws-pin"
+          placeholder="PIN (4–24 chars — never stored locally)"
+          autocomplete="off"
+        />
+        <div class="btn-row">
+          <button type="button" id="ws-connect-btn" class="btn btn-secondary btn-sm">
+            Connect Workspace
+          </button>
+          <button type="button" id="ws-signout-btn" class="btn btn-ghost btn-sm" hidden>
+            Disconnect
+          </button>
+        </div>
+        <p id="ws-msg" class="hint"></p>
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="BriefReady modes">
+      <button
+        type="button"
+        role="tab"
+        id="tab-intake"
+        aria-selected="true"
+        class="tab active"
+      >
+        Live Brief
+      </button>
+      <button
+        type="button"
+        role="tab"
+        id="tab-report"
+        aria-selected="false"
+        class="tab"
+      >
+        Report
+      </button>
+      <button
+        type="button"
+        role="tab"
+        id="tab-scope"
+        aria-selected="false"
+        class="tab"
+      >
+        Scope Guard
+      </button>
+    </nav>
+
+    <main class="sp-main">
+      <div id="global-toast" class="toast" role="status" hidden></div>
+      <div id="global-error" class="alert alert-error" role="alert" hidden></div>
+
+      <!-- TAB 1: LIVE BRIEF INTAKE -->
+      <section id="panel-intake" class="panel" role="tabpanel" aria-labelledby="tab-intake">
+        <div class="card">
+          <div class="btn-row">
+            <button type="button" id="read-chat-btn" class="btn btn-primary">
+              Read Active Chat
+            </button>
+            <button type="button" id="load-sample-btn" class="btn btn-secondary btn-sm">
+              Load Sample
+            </button>
+          </div>
+
+          <label class="toggle-row" for="live-watch-toggle">
+            <input type="checkbox" id="live-watch-toggle" />
+            <span>Live Watch (15s) while panel is open</span>
+          </label>
+          <p id="source-meta" class="hint">
+            Works on WhatsApp Web, Gmail, LinkedIn Messaging, or paste text below.
+          </p>
+
+          <div class="field">
+            <label for="chat-input">Client request text (EN / Hinglish)</label>
+            <textarea
+              id="chat-input"
+              rows="7"
+              maxlength="8000"
+              placeholder="Click Read Active Chat or paste a client message here..."
+            ></textarea>
+            <div class="row-between">
+              <span class="hint">PII is masked before AI analysis.</span>
+              <span id="chat-count" class="mono hint">0 / 8,000</span>
+            </div>
+          </div>
+
+          <button type="button" id="analyze-btn" class="btn btn-accent btn-full">
+            Analyze Request →
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 2: REPORT VIEW -->
+      <section id="panel-report" class="panel" role="tabpanel" aria-labelledby="tab-report" hidden>
+        <div id="report-empty" class="card hint-card">
+          Analyze a client chat in <strong>Live Brief</strong> to view the verified report here.
+        </div>
+
+        <div id="report-content" class="stack" hidden>
+          <div class="card">
+            <div class="row-between">
+              <span class="section-title">Brief Readiness</span>
+              <span id="readiness-pct" class="badge badge-blue">0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="readiness-bar" class="progress-fill"></div>
+            </div>
+            <p id="readiness-summary" class="hint"></p>
+            <button type="button" id="create-brief-btn" class="btn btn-accent btn-full">
+              Create Agreed Brief
+            </button>
+            <div id="session-links" class="link-box" hidden></div>
+          </div>
+
+          <div id="vague-card" class="card" hidden>
+            <h2 class="section-title">Vague Terms Flagged</h2>
+            <div id="vague-list" class="chip-row"></div>
+          </div>
+
+          <div class="card">
+            <h2 class="section-title">Confirmed <span id="count-confirmed" class="pill pill-green">0</span></h2>
+            <ul id="list-confirmed" class="item-list"></ul>
+          </div>
+
+          <div class="card">
+            <h2 class="section-title">Unclear <span id="count-unclear" class="pill pill-amber">0</span></h2>
+            <ul id="list-unclear" class="item-list"></ul>
+          </div>
+
+          <div class="card">
+            <h2 class="section-title">Missing <span id="count-missing" class="pill pill-rose">0</span></h2>
+            <ul id="list-missing" class="item-list"></ul>
+          </div>
+
+          <div class="card">
+            <h2 class="section-title">Suggested Questions to Ask</h2>
+            <ul id="list-questions" class="item-list"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: SCOPE GUARD -->
+      <section id="panel-scope" class="panel" role="tabpanel" aria-labelledby="tab-scope" hidden>
+        <div class="card">
+          <p id="scope-prereq" class="hint">
+            Tip: Analyze a brief first so Scope Guard can compare new asks against it.
+          </p>
+          <div class="field">
+            <label for="scope-input">Latest client follow-up / “small change” ask</label>
+            <textarea
+              id="scope-input"
+              rows="4"
+              maxlength="8000"
+              placeholder="e.g. Can we also add live delivery rider tracking inside the same budget?"
+            ></textarea>
+          </div>
+          <div class="btn-row">
+            <button type="button" id="scope-read-btn" class="btn btn-secondary btn-sm">
+              Read Active Chat
+            </button>
+            <button type="button" id="scope-check-btn" class="btn btn-accent">
+              Check Scope →
+            </button>
+          </div>
+        </div>
+
+        <div id="scope-results" class="stack" hidden>
+          <div id="scope-verdict-banner" class="badge-banner"></div>
+          <div id="scope-asks" class="stack"></div>
+          <div id="scope-replies" class="stack"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="sp-footer">
+      Working project record, not legal advice. Never sends messages automatically.
+    </footer>
+
+    <script src="sidepanel.js"></script>
+  </body>
+</html>

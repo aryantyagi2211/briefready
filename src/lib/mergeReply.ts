@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { detectVagueTerms } from './detectVagueTerms';
 import { callStructuredGemini, sanitizeDelimiter } from './llm';
 import { maskPII, unmaskPII } from './maskPII';
+import { findQuestionItemMatch } from './questionItemMatcher';
 import {
   BriefResultSchema,
   VagueTermFlagSchema,
@@ -220,9 +221,11 @@ export async function runMergeReplyPipeline(
 
     // Resolve target item via explicit itemId or question.relatedItemId
     let targetItemId = update.itemId;
-    if (!targetItemId && update.questionId) {
-      const qMatch = brief.questions.find((q) => q.id === update.questionId);
-      targetItemId = qMatch?.relatedItemId;
+    const qMatch = update.questionId
+      ? brief.questions.find((q) => q.id === update.questionId)
+      : undefined;
+    if (!targetItemId && qMatch) {
+      targetItemId = qMatch.relatedItemId;
     }
 
     if (update.questionId) {
@@ -236,7 +239,23 @@ export async function runMergeReplyPipeline(
       missing: nextMissing,
     };
 
-    const existing = targetItemId ? findItemInBrief(tempBrief, targetItemId) : null;
+    let existing = targetItemId ? findItemInBrief(tempBrief, targetItemId) : null;
+
+    // Fallback: tighten messy follow-up matching using questionItemMatcher
+    // ONLY when the reply quote is verified against the client's reply.
+    if (!existing && verifiedQuote.verified) {
+      const openCandidates = [...tempBrief.unclear, ...tempBrief.missing];
+      const matchHint = qMatch
+        ? qMatch.question
+        : `${update.label ?? ''} ${answerText} ${candidateQuote}`.trim();
+      const matchedItem = matchHint
+        ? findQuestionItemMatch(matchHint, openCandidates)
+        : undefined;
+      if (matchedItem) {
+        existing = { status: matchedItem.status, item: matchedItem };
+        targetItemId = matchedItem.id;
+      }
+    }
     const baseNote =
       finalStatus === 'confirmed'
         ? `Confirmed from client reply`

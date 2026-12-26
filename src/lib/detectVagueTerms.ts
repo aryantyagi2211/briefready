@@ -36,6 +36,16 @@ const VAGUE_TERM_RULES: VagueTermRule[] = [
       'Can we lock this decision before starting so scope, cost, and timeline stay accurate?',
   },
   {
+    phrase: 'baad mein',
+    prompt:
+      'Can you share a concrete date or decision milestone instead of "baad mein"?',
+  },
+  {
+    phrase: 'baad me',
+    prompt:
+      'Can you share a concrete date or decision milestone instead of "baad me"?',
+  },
+  {
     phrase: 'similar to',
     prompt:
       'Which exact elements from the reference do you like (layout, colors, features, or tone)?',
