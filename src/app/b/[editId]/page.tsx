@@ -80,7 +80,6 @@ function SavedBriefPageInner() {
   const [isLinkedToWorkspace, setIsLinkedToWorkspace] = useState(false);
   const [isLinkingWorkspace, setIsLinkingWorkspace] = useState(false);
   const leftStackRef = useRef<HTMLDivElement>(null);
-  const hasSession = session !== null;
 
   useEffect(() => {
     if (!editId) return;
@@ -241,36 +240,6 @@ function SavedBriefPageInner() {
       document.removeEventListener('visibilitychange', poll);
     };
   }, [hasUnsavedEdits, refreshStatus, session]);
-
-  useEffect(() => {
-    const stack = leftStackRef.current;
-    if (!hasSession || !stack) return;
-
-    const updateStickyOffset = () => {
-      const maxTop = window.innerHeight - stack.offsetHeight - 16;
-      if (maxTop < 80) {
-        stack.style.position = 'static';
-        stack.style.removeProperty('--paper-sticky-top');
-        return;
-      }
-
-      stack.style.removeProperty('position');
-      stack.style.setProperty(
-        '--paper-sticky-top',
-        `${Math.min(80, maxTop)}px`
-      );
-    };
-
-    updateStickyOffset();
-    const observer = new ResizeObserver(updateStickyOffset);
-    observer.observe(stack);
-    window.addEventListener('resize', updateStickyOffset);
-
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', updateStickyOffset);
-    };
-  }, [hasSession]);
 
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const clientPath = session ? `/c/${session.clientId}` : '';
@@ -557,7 +526,7 @@ function SavedBriefPageInner() {
           <div className="agreed-brief-layout grid items-start gap-6 lg:grid-cols-12">
             <div
               ref={leftStackRef}
-              className="paper-sticky-stack space-y-5 lg:col-span-5"
+              className="paper-sticky-stack space-y-5 lg:sticky lg:top-6 lg:col-span-5 lg:self-start lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto print:static print:max-h-none print:overflow-visible"
             >
               <SourceRequestPanel
                 brief={session.brief}

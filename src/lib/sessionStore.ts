@@ -278,6 +278,27 @@ function generateId(): string {
   return crypto.randomBytes(16).toString('hex');
 }
 
+function maskText(text: string): string {
+  return maskPII(text).maskedText;
+}
+
+function maskBriefItemForPublic(item: BriefItem): BriefItem {
+  return {
+    ...item,
+    label: maskText(item.label),
+    note: maskText(item.note),
+    ...(item.clientAnswer !== undefined
+      ? { clientAnswer: maskText(item.clientAnswer) }
+      : {}),
+    quote: item.quote
+      ? {
+          ...item.quote,
+          text: maskText(item.quote.text),
+        }
+      : null,
+  };
+}
+
 function toPublicSession(session: StoredSession): PublicClientSession {
   const {
     editId: omittedEditId,
@@ -286,11 +307,48 @@ function toPublicSession(session: StoredSession): PublicClientSession {
   } = session;
   void omittedEditId;
   void omittedOwnerHandleHash;
+
+  const maskedClientAnswers: Record<string, ClientAnswerEntry> = {};
+  for (const [key, entry] of Object.entries(session.clientAnswers)) {
+    maskedClientAnswers[key] = {
+      ...entry,
+      value: maskText(entry.value),
+    };
+  }
+
   return PublicClientSessionSchema.parse({
     ...publicData,
+    clientAnswers: maskedClientAnswers,
     brief: {
       ...session.brief,
-      originalRequest: maskPII(session.brief.originalRequest).maskedText,
+      originalRequest: maskText(session.brief.originalRequest),
+      confirmed: session.brief.confirmed.map(maskBriefItemForPublic),
+      unclear: session.brief.unclear.map(maskBriefItemForPublic),
+      missing: session.brief.missing.map(maskBriefItemForPublic),
+      vagueTerms: session.brief.vagueTerms.map((flag) => ({
+        ...flag,
+        term: maskText(flag.term),
+        prompt: maskText(flag.prompt),
+      })),
+      deliverables: session.brief.deliverables.map((d) => ({
+        ...d,
+        text: maskText(d.text),
+      })),
+      notIncluded: session.brief.notIncluded.map((ex) => ({
+        ...ex,
+        text: maskText(ex.text),
+      })),
+      questions: session.brief.questions.map((q) => ({
+        ...q,
+        question: maskText(q.question),
+        ...(q.options ? { options: q.options.map(maskText) } : {}),
+      })),
+      meta: {
+        ...session.brief.meta,
+        ...(session.brief.meta.maskedPreview !== undefined
+          ? { maskedPreview: maskText(session.brief.meta.maskedPreview) }
+          : {}),
+      },
     },
   });
 }
@@ -648,14 +706,16 @@ export async function submitClientAnswers(
 
     if (!item && isClearAnswer) {
       const vagueTerms = detectVagueTerms(trimmedValue);
-      const vagueNote = vagueTerms.length
+      const isVague = vagueTerms.length > 0;
+      const targetStatus: ItemStatus = isVague ? 'unclear' : 'confirmed';
+      const vagueNote = isVague
         ? ` Client answered (contains vague term '${vagueTerms[0].term}' — consider confirming specifics).`
         : '';
       item = {
         id: `client_${question.id}`,
         category: 'other',
         label: question.question,
-        status: 'confirmed',
+        status: targetStatus,
         clientAnswer: trimmedValue,
         source: 'client_answer',
         quote: null,
@@ -664,8 +724,8 @@ export async function submitClientAnswers(
       };
       nextBrief = {
         ...nextBrief,
-        confirmed: [
-          ...nextBrief.confirmed.filter((candidate) => candidate.id !== item?.id),
+        [targetStatus]: [
+          ...nextBrief[targetStatus].filter((candidate) => candidate.id !== item?.id),
           item,
         ],
       };
@@ -707,7 +767,9 @@ export async function submitClientAnswers(
       });
     } else if (isClearAnswer) {
       const vagueTerms = detectVagueTerms(trimmedValue);
-      const vagueNote = vagueTerms.length
+      const isVague = vagueTerms.length > 0;
+      const targetStatus: ItemStatus = isVague ? 'unclear' : 'confirmed';
+      const vagueNote = isVague
         ? `Client answered (contains vague term '${vagueTerms[0].term}' — consider confirming specifics).`
         : null;
       const note =
@@ -716,7 +778,7 @@ export async function submitClientAnswers(
           : item.note;
       nextBrief = replaceItemInBuckets(nextBrief, item.id, {
         ...item,
-        status: 'confirmed',
+        status: targetStatus,
         clientAnswer: trimmedValue,
         source: 'client_answer',
         note,

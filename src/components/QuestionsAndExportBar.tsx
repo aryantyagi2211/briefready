@@ -111,7 +111,19 @@ export function QuestionsAndExportBar({
   const [copiedTarget, setCopiedTarget] = useState<
     'whatsapp' | 'markdown' | 'clientLink' | 'editLink' | null
   >(null);
+  const [downloadedLabel, setDownloadedLabel] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
+
+  const handleDownloadClick = (kind: 'md' | 'json') => {
+    if (kind === 'md') {
+      onDownloadMarkdown();
+      setDownloadedLabel('Downloaded brief.md');
+    } else {
+      onExportJson();
+      setDownloadedLabel('Downloaded brief.json');
+    }
+    window.setTimeout(() => setDownloadedLabel(null), 3000);
+  };
 
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
 
@@ -289,13 +301,13 @@ export function QuestionsAndExportBar({
           <h2 className="font-[family-name:var(--font-display)] text-2xl text-[#1e1914]">
             Share &amp; Export
           </h2>
-          {copiedTarget && (
+          {(copiedTarget || downloadedLabel) && (
             <span
               role="status"
               className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700"
             >
               <Check className="h-3.5 w-3.5" />
-              Copied to clipboard!
+              {downloadedLabel ?? 'Copied to clipboard!'}
             </span>
           )}
         </div>
@@ -354,7 +366,7 @@ export function QuestionsAndExportBar({
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={onDownloadMarkdown}
+              onClick={() => handleDownloadClick('md')}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
             >
               <Download className="h-3.5 w-3.5" />
@@ -363,7 +375,7 @@ export function QuestionsAndExportBar({
 
             <button
               type="button"
-              onClick={onExportJson}
+              onClick={() => handleDownloadClick('json')}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
             >
               <FileJson className="h-3.5 w-3.5" />

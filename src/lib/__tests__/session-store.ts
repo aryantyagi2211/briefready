@@ -156,13 +156,63 @@ async function main(): Promise<void> {
     assert.equal('ownerHandleHash' in postBody, false);
   });
 
-  await check('client GET and answer POST mask raw PII in the original request', async () => {
+  await check('client GET and answer POST mask raw PII across entire public payload (including quotes)', async () => {
     const rawEmail = 'judge@example.com';
     const rawPhone = '9876543210';
-    const rawUpi = 'judge@upi';
+    const rawUpi = 'judge@okaxis';
     const piiSession = await createSession({
       ...brief,
       originalRequest: `Contact ${rawEmail} or ${rawPhone}; pay via ${rawUpi}.`,
+      confirmed: [
+        {
+          ...brief.confirmed[0],
+          label: `Contact info ${rawEmail}`,
+          note: `Call ${rawPhone}`,
+          quote: {
+            text: `Contact ${rawEmail} or ${rawPhone}; pay via ${rawUpi}.`,
+            startIndex: 0,
+            endIndex: 52,
+            verified: true,
+          },
+        },
+      ],
+      unclear: [
+        {
+          ...brief.unclear[0],
+          label: `UPI advance to ${rawUpi}`,
+          note: `Confirm with ${rawEmail}`,
+          quote: {
+            text: `pay via ${rawUpi}`,
+            startIndex: 35,
+            endIndex: 52,
+            verified: true,
+          },
+        },
+      ],
+      deliverables: [
+        {
+          id: 'd-pii',
+          text: `Show ${rawPhone} and ${rawEmail} in footer`,
+          checked: false,
+          source: 'original_request',
+        },
+      ],
+      notIncluded: [
+        {
+          id: 'ex-pii',
+          text: `No direct transfer to ${rawUpi}`,
+          includedInDefault: false,
+        },
+      ],
+      questions: [
+        {
+          id: 'q-pii',
+          priority: 1,
+          question: `Should we display ${rawPhone} or ${rawEmail}?`,
+          relatedItemId: 'u1',
+          options: [`Use ${rawPhone}`, `Use ${rawUpi}`],
+        },
+      ],
     });
 
     const params = Promise.resolve({ clientId: piiSession.clientId });
@@ -173,24 +223,54 @@ async function main(): Promise<void> {
     assert.equal(getResponse.status, 200);
     const getPayload = JSON.stringify(await getResponse.json());
     for (const rawValue of [rawEmail, rawPhone, rawUpi]) {
-      assert.equal(getPayload.includes(rawValue), false);
+      assert.equal(getPayload.includes(rawValue), false, `GET leaked raw PII: ${rawValue}`);
     }
 
     const postResponse = await postClientAnswersRoute(
       new Request(`http://localhost/api/client/${piiSession.clientId}/answer`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ answers: [], confirm: false }),
+        body: JSON.stringify({
+          answers: [{ questionId: 'q-pii', value: `Call ${rawPhone}`, isNotSure: false }],
+          confirm: false,
+        }),
       }),
       { params }
     );
     assert.equal(postResponse.status, 200);
     const postPayload = JSON.stringify(await postResponse.json());
     for (const rawValue of [rawEmail, rawPhone, rawUpi]) {
-      assert.equal(postPayload.includes(rawValue), false);
+      assert.equal(postPayload.includes(rawValue), false, `POST leaked raw PII: ${rawValue}`);
     }
 
+    // Stored owner session remains unmasked
+    const ownerSession = await getSessionByEditId(piiSession.editId);
+    assert.ok(ownerSession?.brief.confirmed[0].quote?.text.includes(rawPhone));
+
     await deleteSessionByEditId(piiSession.editId);
+  });
+
+  await check('vague client answers like "soon" and "jaldi" stay in unclear, never confirmed', async () => {
+    const vagueSession = await createSession(brief);
+    const saved = await submitClientAnswers(
+      vagueSession.clientId,
+      [
+        {
+          questionId: 'q-unclear-deadline',
+          value: 'soon',
+          isNotSure: false,
+        },
+      ],
+      false
+    );
+    assert.ok(saved);
+    assert.equal(saved.brief.confirmed.some((i) => i.id === 'u1'), false);
+    const unclearItem = saved.brief.unclear.find((i) => i.id === 'u1');
+    assert.ok(unclearItem, 'Vague answer "soon" must remain in unclear');
+    assert.equal(unclearItem.status, 'unclear');
+    assert.match(unclearItem.note, /vague term 'soon'/);
+
+    await deleteSessionByEditId(vagueSession.editId);
   });
 
   await check('updateSessionBrief persists freelancer edits', async () => {

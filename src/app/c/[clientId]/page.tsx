@@ -240,15 +240,10 @@ function ClientAnswerPageInner() {
                 <div className="mb-1 flex items-center justify-between text-xs font-medium text-[#574e42]">
                   <span>
                     <span className="font-mono font-semibold text-[#1e1914]">
-                      {answeredCount}
+                      {answeredCount}/{sortedQuestions.length}
                     </span>{' '}
-                    of{' '}
-                    <span className="font-mono font-semibold text-[#1e1914]">
-                      {sortedQuestions.length}
-                    </span>{' '}
-                    answered
+                    questions answered
                   </span>
-                  <span className="font-mono text-[#574e42]">{progressPct}%</span>
                 </div>
                 <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#f3ece0] p-0.5">
                   <div
@@ -565,8 +560,11 @@ function ClientAnswerPageInner() {
                 )}
 
                 {/* Desktop inline action bar (mobile uses fixed bar below) */}
-                <div className="mt-6 hidden gap-3 border-t border-[#e5dccd] pt-5 lg:flex print:hidden">
-                  {actionButtons}
+                <div className="mt-6 hidden space-y-2 border-t border-[#e5dccd] pt-5 lg:block print:hidden">
+                  <div className="flex gap-3">{actionButtons}</div>
+                  <p className="text-center text-xs text-[#574e42]">
+                    Save drafts anytime — click Confirm project details when you&apos;re done.
+                  </p>
                 </div>
               </section>
             </div>
@@ -580,6 +578,9 @@ function ClientAnswerPageInner() {
           <div className="mx-auto flex max-w-lg flex-col gap-2 sm:flex-row">
             {actionButtons}
           </div>
+          <p className="mt-1 text-center text-[11px] text-[#574e42]">
+            Save drafts anytime — click Confirm project details when you&apos;re done.
+          </p>
         </div>
       )}
 

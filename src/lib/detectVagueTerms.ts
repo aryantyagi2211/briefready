@@ -139,6 +139,10 @@ const VAGUE_TERM_RULES: VagueTermRule[] = [
     prompt: 'What exact date or week do you need this finished?',
   },
   {
+    phrase: 'approx',
+    prompt: 'Share a concrete target number, range, or date instead of "approx".',
+  },
+  {
     phrase: 'best',
     prompt:
       'What is your #1 success metric for this project (e.g. leads, sales, signups, brand recall)?',

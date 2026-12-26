@@ -63,12 +63,12 @@ export function IntakePanel({
   const isLengthValid = trimmedLen >= 5 && trimmedLen <= 8000;
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-4">
-      <section className="relative flex flex-col items-center gap-2 pt-0 text-center">
-        <div className="relative flex w-full flex-col items-center gap-4 xl:flex-row xl:justify-center xl:gap-0">
+    <div className="mx-auto w-full max-w-5xl space-y-3 sm:space-y-4">
+      <section className="relative flex flex-col items-center gap-1.5 pt-0 text-center sm:gap-2">
+        <div className="relative flex w-full flex-col items-center gap-2 sm:gap-4 xl:flex-row xl:justify-center xl:gap-0">
           <div className="paper-sheet-shadow w-full max-w-[50rem] xl:shrink-0">
-            <div className="paper-sheet bg-white px-5 py-4 sm:px-9 sm:py-5">
-              <h2 className="text-balance font-[family-name:var(--font-display)] text-3xl leading-tight text-[#1e1914] sm:text-5xl">
+            <div className="paper-sheet bg-white px-4 py-3 sm:px-9 sm:py-5">
+              <h2 className="text-balance font-[family-name:var(--font-display)] text-2xl leading-tight text-[#1e1914] sm:text-5xl">
                 Turn vague client messages
                 <br />
                 into <span className="highlighter-green inline-block">quote-verified</span>{' '}
@@ -76,7 +76,7 @@ export function IntakePanel({
               </h2>
             </div>
           </div>
-          <div className="paper-sheet-shadow relative mt-1 w-44 -rotate-2 self-end sm:mr-4 xl:-ml-16 xl:mt-4 xl:mr-0 xl:shrink-0 xl:self-start xl:rotate-3">
+          <div className="paper-sheet-shadow relative mt-1 hidden w-44 -rotate-2 self-end sm:mr-4 sm:block xl:-ml-16 xl:mt-4 xl:mr-0 xl:shrink-0 xl:self-start xl:rotate-3">
             <span aria-hidden="true" className="paper-tape absolute -top-2 left-1/2 z-10 h-5 w-20 -translate-x-1/2 -rotate-3" />
             <aside className="paper-sheet paper-sticky-note px-4 py-3 text-left font-[family-name:var(--font-display)] text-2xl leading-tight text-amber-950">
               Clear Brief.<br />Confident Quote.

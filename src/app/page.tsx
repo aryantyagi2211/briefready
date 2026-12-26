@@ -61,7 +61,7 @@ export default function HomePage() {
       />
 
       {!workspace.brief ? (
-        <header className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <header className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:gap-3 sm:px-6 sm:py-3">
           <div className="paper-sheet-shadow-sm -rotate-1">
             <div className="paper-strip inline-flex items-center gap-2 bg-[#fbf8f1] px-4 py-2">
               <ShieldCheck className="h-5 w-5 text-[#ff6b1a]" />
@@ -149,7 +149,7 @@ export default function HomePage() {
         </header>
       )}
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-3 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-2 sm:px-6 sm:py-3">
         {!workspace.brief ? (
           <IntakePanel
             requestText={workspace.requestText}

@@ -207,9 +207,10 @@ async function main(): Promise<void> {
       ...parsedBrief.missing,
     ].filter((item) => item.id === 'timeline');
     assert.equal(timelineAppearances.length, 1);
-    assert.equal(parsedBrief.confirmed.find((item) => item.id === 'timeline')?.clientAnswer, 'We need this soon');
+    assert.equal(parsedBrief.confirmed.some((item) => item.id === 'timeline'), false);
+    assert.equal(parsedBrief.unclear.find((item) => item.id === 'timeline')?.clientAnswer, 'We need this soon');
     assert.match(
-      parsedBrief.confirmed.find((item) => item.id === 'timeline')?.note ?? '',
+      parsedBrief.unclear.find((item) => item.id === 'timeline')?.note ?? '',
       /vague term 'soon'/
     );
     assert.equal(parsedBrief.missing.find((item) => item.id === 'features')?.clientAnswer, 'Not sure yet');
@@ -218,7 +219,8 @@ async function main(): Promise<void> {
       'Client marked: Not sure yet — needs follow-up'
     );
     const readiness = computeReadiness(parsedBrief);
-    assert.equal(readiness.confirmedCount, 1);
+    assert.equal(readiness.confirmedCount, 0);
+    assert.equal(readiness.unclearCount, 1);
     assert.equal(readiness.missingCount, 1);
     assert.equal(readiness.status, 'blocked');
   });
@@ -247,8 +249,7 @@ async function main(): Promise<void> {
       [makeItem('features-item', 'features', 'missing')]
     )
   );
-  await check('unlinked questions match open items, confirm answers, flag vague terms, and raise readiness', async () => {
-    const beforeScore = computeReadiness(unlinkedSession.brief).score;
+  await check('unlinked questions match open items, keep vague answers unclear, flag vague terms, and preserve readiness', async () => {
     const saved = await submitClientAnswers(
       unlinkedSession.clientId,
       [
@@ -268,7 +269,8 @@ async function main(): Promise<void> {
 
     assert.ok(saved);
     const parsedBrief = BriefResultSchema.parse(saved.brief);
-    const launch = parsedBrief.confirmed.find(
+    assert.equal(parsedBrief.confirmed.some((item) => item.id === 'deadline-item'), false);
+    const launch = parsedBrief.unclear.find(
       (item) => item.id === 'deadline-item'
     );
     const features = parsedBrief.missing.find(
@@ -288,7 +290,7 @@ async function main(): Promise<void> {
         ?.relatedItemId,
       'deadline-item'
     );
-    assert.ok(computeReadiness(parsedBrief).score > beforeScore);
+    assert.equal(computeReadiness(parsedBrief).confirmedCount, 0);
   });
 
   const syntheticSession = await createSession(
