@@ -15,15 +15,21 @@
           <p class="sp-subtitle">Active-tab only · Zero scraping</p>
         </div>
       </div>
-      <button
-        type="button"
-        id="settings-toggle"
-        class="btn btn-ghost btn-sm"
-        aria-expanded="false"
-        aria-controls="settings-panel"
-      >
-        Settings
-      </button>
+      <div class="header-actions">
+        <span id="header-sync-badge" class="sync-badge" hidden>
+          <span class="sync-dot" aria-hidden="true"></span>
+          <span id="header-sync-text">Synced</span>
+        </span>
+        <button
+          type="button"
+          id="settings-toggle"
+          class="btn btn-ghost btn-sm"
+          aria-expanded="false"
+          aria-controls="settings-panel"
+        >
+          Settings
+        </button>
+      </div>
     </header>
 
     <section id="settings-panel" class="card settings-card" hidden>
@@ -100,10 +106,29 @@
       >
         Scope Guard
       </button>
+      <button
+        type="button"
+        role="tab"
+        id="tab-copilot"
+        aria-selected="false"
+        class="tab"
+      >
+        Co-Pilot
+      </button>
     </nav>
 
     <main class="sp-main">
       <div id="global-toast" class="toast" role="status" hidden></div>
+      <div id="extra-ask-banner" class="alert alert-amber" role="status" hidden>
+        <div class="row-between">
+          <strong>Possible extra ask detected</strong>
+          <button type="button" id="extra-ask-dismiss" class="chip">Dismiss</button>
+        </div>
+        <p id="extra-ask-preview" class="hint"></p>
+        <button type="button" id="extra-ask-check-btn" class="btn btn-secondary btn-sm">
+          Check in Scope Guard →
+        </button>
+      </div>
       <div id="global-error" class="alert alert-error" role="alert" hidden></div>
 
       <!-- TAB 1: LIVE BRIEF INTAKE -->
@@ -225,6 +250,56 @@
           <div id="scope-asks" class="stack"></div>
           <div id="scope-replies" class="stack"></div>
         </div>
+      </section>
+      <!-- TAB 4: ASK CO-PILOT -->
+      <section id="panel-copilot" class="panel" role="tabpanel" aria-labelledby="tab-copilot" hidden>
+        <div class="card">
+          <div class="row-between">
+            <span class="section-title">Ask Co-Pilot</span>
+            <button type="button" id="copilot-clear-btn" class="chip" hidden>Clear</button>
+          </div>
+          <p id="copilot-context" class="hint">
+            Uses your loaded chat text (PII masked before AI). Never sends replies automatically.
+          </p>
+          <div class="chip-row" aria-label="Quick prompts">
+            <button
+              type="button"
+              class="chip copilot-chip"
+              data-question="What's still missing?"
+            >
+              What&apos;s still missing?
+            </button>
+            <button
+              type="button"
+              class="chip copilot-chip"
+              data-question="Summarize agreed scope"
+            >
+              Summarize agreed scope
+            </button>
+            <button
+              type="button"
+              class="chip copilot-chip"
+              data-question="Draft polite 50% advance reply"
+            >
+              Draft polite 50% advance reply
+            </button>
+          </div>
+
+          <div class="field">
+            <label for="copilot-input">Ask about this client chat</label>
+            <textarea
+              id="copilot-input"
+              rows="2"
+              maxlength="1000"
+              placeholder="Ask about this client chat…"
+            ></textarea>
+          </div>
+          <button type="button" id="copilot-ask-btn" class="btn btn-accent btn-full">
+            Ask →
+          </button>
+        </div>
+
+        <div id="copilot-thread" class="copilot-thread" aria-live="polite"></div>
       </section>
     </main>
 

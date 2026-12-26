@@ -207,11 +207,15 @@ export function useBriefWorkspace() {
   }, [requestText, runAnalyzeWithText]);
 
   const analyzeVoiceTranscript = useCallback(
-    async (transcript: string, segments: VoiceSegment[], audioFile: File) => {
+    async (transcript: string, segments: VoiceSegment[], audioFile?: File) => {
       revokeVoiceUrl();
-      const nextUrl = URL.createObjectURL(audioFile);
-      voiceUrlRef.current = nextUrl;
-      setVoiceAudioUrl(nextUrl);
+      if (audioFile) {
+        const nextUrl = URL.createObjectURL(audioFile);
+        voiceUrlRef.current = nextUrl;
+        setVoiceAudioUrl(nextUrl);
+      } else {
+        setVoiceAudioUrl(null);
+      }
       setVoiceSegments(segments);
       setRequestText(transcript);
       await runAnalyzeWithText(transcript);

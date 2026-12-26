@@ -19,7 +19,7 @@ BriefReady turns messy English and Hinglish client conversations (text or short 
 3. Click any **Verified** quote pill to highlight the exact source span, and inspect **See What the AI Saw** to confirm phone/email/UPI tokens are masked before AI calls.
 4. Click **Create Client Link** to open `/b/[editId]` (owner view) and share `/c/[clientId]` (zero-login client answer view).
 5. Open the **3. Scope Guard** tab, click **Use sample scope-change message** → **Check Against Scope →**, then click **Create Change Order** on an `out_of_scope` item to generate a deterministic INR/USD `/co/[token]` approval link.
-6. *(Optional)* Switch to **Voice Note (Beta)** on the home intake card to upload or record a short voice note, or download the **Chrome Extension** from the footer to test WhatsApp Web / Gmail / LinkedIn side-panel capture.
+6. *(Optional)* Switch to **Voice Note** on the home intake card to upload or record a short voice note, or download the **Chrome Extension** from the footer to test WhatsApp Web / Gmail / LinkedIn side-panel capture.
 
 ---
 
@@ -37,9 +37,9 @@ BriefReady turns messy English and Hinglish client conversations (text or short 
 - **Export options:** WhatsApp question list, Markdown (`.md`), JSON (`.json`), and print-friendly PDF.
 
 ### Round 3 Improvements
-1. **Chrome Side-Panel Extension (`extension/`):** Zero-build Manifest V3 vanilla HTML/CSS/JS side panel for **WhatsApp Web**, **Gmail**, and **LinkedIn Messaging** with on-demand **Read Active Chat**, opt-in **Live Watch (15s)**, safe reply insertion (**Insert** + **Copy** fallback, never auto-sends), built-in sample paste mode, **My Briefs** sync (never stores raw PIN locally), and one-click **Create Agreed Brief**.
-2. **EN/Hinglish Voice-Note Intake (`/api/transcribe`):** Upload (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.webm`, max **8 MB / 3 min**) or record in browser (`MediaRecorder`), transcribe verbatim via Gemini (`v1beta`, 30s timeout) with timestamped segments, mask PII immediately across every segment and `fullTranscript`, play locally via object URL (raw audio never saved to Redis or disk), and jump to exact moments from clickable **`▶ 0:14`** quote pills in `BriefBuckets`.
-3. **Change-Order Effort/Price Estimator (`/co/[token]`):** Create itemized change orders from Scope Guard `out_of_scope`/`unclear` asks with deterministic **INR (₹) / USD ($)** + tax/GST arithmetic, delivery shift (`+N days`), WhatsApp share text, separate 128-bit `approvalToken`, public zero-login **Approve / Decline** page (strictly omitting `editId`, `ownerHandleHash`, and raw PII), live status display on `/b/[editId]`, and cascade delete when the parent brief is deleted.
+1. **Chrome Side-Panel Extension (`extension/`):** Zero-build Manifest V3 vanilla HTML/CSS/JS side panel for **WhatsApp Web**, **Gmail**, and **LinkedIn Messaging** with on-demand **Read Active Chat**, opt-in **Live Watch (15s)**, extra-ask cue detection, **My Briefs** sync badge (never stores raw PIN locally), one-click **Create Agreed Brief**, and a **Co-Pilot Tab** powered by `POST /api/assistant` (quick chips, human-in-the-loop **Insert** + **Copy** — never auto-sends).
+2. **EN/Hinglish Voice-Note Intake (`/api/transcribe`) & Live Call Mode:** Upload (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.webm`, `.mp4`, max **8 MB / 3 min**) or record in browser (`MediaRecorder`) with verbatim Gemini transcription (`v1beta`, 30s timeout), timestamped segments, immediate PII masking, and clickable **`▶ 0:14`** seek pills in `BriefBuckets`. Also includes consent-first **Live Call Mode** (`en-IN`/`hi-IN` Web Speech API, real-time PII masking, and Top 3 "Ask Next" questions).
+3. **Change-Order Effort/Price Estimator (`/co/[token]`):** Create itemized change orders from Scope Guard `out_of_scope`/`unclear` asks with deterministic **INR (₹) / USD ($)** + tax/GST arithmetic, delivery shift (`+N days`), WhatsApp share text, separate 128-bit `approvalToken`, public zero-login **Approve / Decline** page (with **Save as PDF** and strictly omitting `editId`, `ownerHandleHash`, and raw PII), live **Change-Order Impact Strip** + status list on `/b/[editId]`, and cascade delete when the parent brief is deleted.
 
 ---
 
@@ -64,11 +64,12 @@ Brief (/b/[editId]) · Client (/c/[clientId]) · Change Order (/co/[token])
 ```
 
 - **Tech stack:** Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4, Zod 4, `@google/genai`, Upstash Redis REST (with in-memory dev fallback), Manifest V3 Chrome Extension (vanilla HTML/CSS/JS).
-- **API routes (`18` route handlers under `src/app/api/`):**
+- **API routes (`19` route handlers under `src/app/api/`):**
 
 | Method | Route | Purpose |
 | --- | --- | --- |
 | `POST` | `/api/analyze` | Analyze an EN/Hinglish client request (PII masked + quote verified) |
+| `POST` | `/api/assistant` | Extension Co-Pilot chat (PII masked, grounded answers + optional reply) |
 | `POST` | `/api/merge-reply` | Merge a pasted follow-up reply into an existing brief |
 | `POST` | `/api/scope-guard` | Compare a new client ask against the agreed brief |
 | `POST` | `/api/transcribe` | Transcribe short voice notes (max 8 MB, MIME-checked, PII-masked) |
@@ -163,7 +164,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-### 4. Run all verification checks (8 test suites · 61 checks)
+### 4. Run all verification checks (8 test suites · 63 checks)
 
 ```bash
 npx tsx src/lib/__tests__/verify.ts

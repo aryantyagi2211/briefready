@@ -27,7 +27,7 @@ interface IntakePanelProps {
   onAnalyzeVoiceTranscript?: (
     transcript: string,
     segments: VoiceSegment[],
-    audioFile: File
+    audioFile?: File
   ) => void;
   onLoadSample: (sample: SampleRequest) => void;
 }
@@ -129,7 +129,7 @@ export function IntakePanel({
           </div>
         </div>
 
-        {/* Input mode toggle: Paste Text vs Voice Note (Beta) */}
+        {/* Input mode toggle: Paste Text vs Voice Note */}
         <div
           role="tablist"
           aria-label="Choose input method"
@@ -160,7 +160,7 @@ export function IntakePanel({
             }`}
           >
             <Mic className="h-3.5 w-3.5 text-[#ff6b1a]" />
-            Voice Note (Beta)
+            Voice Note
           </button>
         </div>
 

@@ -85,9 +85,9 @@ body {
 
 .tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  padding: 8px 12px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+  padding: 7px 10px;
   background: var(--paper-alt);
   border-bottom: 1px solid var(--border);
 }
@@ -98,8 +98,9 @@ body {
   border-radius: 6px;
   background: transparent;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
+  padding: 4px 2px;
   cursor: pointer;
 }
 
@@ -474,6 +475,49 @@ textarea:focus {
   font-weight: 600;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sync-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  background: var(--green-bg);
+  color: var(--green-ink);
+  border: 1px solid #86efac;
+  padding: 3px 8px;
+  font-size: 10px;
+  font-weight: 700;
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #16a34a;
+  flex-shrink: 0;
+}
+
+.alert-amber {
+  background: var(--amber-bg);
+  color: var(--amber-ink);
+  border: 1px solid #fcd34d;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .alert-error {
   background: var(--rose-bg);
   color: var(--rose-ink);
@@ -481,6 +525,67 @@ textarea:focus {
   border-radius: 6px;
   padding: 8px 10px;
   font-size: 12px;
+}
+
+.copilot-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.copilot-msg {
+  border-radius: 8px;
+  padding: 9px 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px solid var(--border);
+  word-break: break-word;
+}
+
+.copilot-msg-user {
+  background: var(--blue-soft);
+  border-color: #bfdbfe;
+  align-self: flex-end;
+  max-width: 92%;
+}
+
+.copilot-msg-assistant {
+  background: var(--paper);
+  align-self: stretch;
+}
+
+.copilot-label {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+
+.copilot-reply-card {
+  border-radius: 6px;
+  padding: 8px;
+  border: 1px solid #86efac;
+  background: var(--green-bg);
+  color: var(--green-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.copilot-reply-card-firm {
+  border-color: #fda4af;
+  background: var(--rose-bg);
+  color: var(--rose-ink);
+}
+
+.copilot-reply-card-neutral {
+  border-color: var(--border);
+  background: var(--paper-alt);
+  color: var(--ink);
 }
 
 .sp-footer {

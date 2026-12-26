@@ -7,12 +7,24 @@ const SAMPLE_CHAT = [
   'Budget baad mein dekh lenge, email bakery.demo@example.com.',
 ].join('\n');
 
+const EXTRA_ASK_CUES = [
+  'also add',
+  'one more',
+  'extra',
+  'free mein',
+  'ek aur',
+  'change this too',
+  'add kar do',
+];
+
 const state = {
   apiBaseUrl: DEFAULT_API_BASE,
   workspaceHandle: '',
   workspaceConnected: false,
   currentBrief: null,
   currentScopeResult: null,
+  detectedExtraAskMessage: '',
+  copilotMessages: [],
   liveWatchTimer: null,
   liveWatchTabId: null,
   busy: {
@@ -20,6 +32,7 @@ const state = {
     scope: false,
     session: false,
     ws: false,
+    copilot: false,
   },
 };
 
@@ -66,12 +79,16 @@ function switchTab(tabName) {
     intake: ['tab-intake', 'panel-intake'],
     report: ['tab-report', 'panel-report'],
     scope: ['tab-scope', 'panel-scope'],
+    copilot: ['tab-copilot', 'panel-copilot'],
   };
   for (const [key, [tabId, panelId]] of Object.entries(map)) {
     const active = key === tabName;
     $(tabId).classList.toggle('active', active);
     $(tabId).setAttribute('aria-selected', String(active));
     $(panelId).hidden = !active;
+  }
+  if (tabName === 'copilot') {
+    updateCopilotContextHint();
   }
 }
 
@@ -154,6 +171,9 @@ async function readFromActiveTab(targetInputId) {
     const input = $(targetInputId);
     input.value = payload.text;
     updateChatCount();
+    if (targetInputId === 'chat-input') {
+      updateExtraAskBanner(payload.text);
+    }
     $('source-meta').textContent = `Read from ${payload.source} (${payload.text.length.toLocaleString()} chars).`;
     showToast(`Read text from ${payload.source}.`);
   } catch {
@@ -244,16 +264,60 @@ function saveSettings() {
   });
 }
 
+function detectExtraAskCue(text) {
+  const lines = String(text || '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  const candidates = lines.length > 0 ? [lines[lines.length - 1], ...lines.slice(-4).reverse()] : [];
+  const lowerAll = String(text || '').toLowerCase();
+
+  for (const line of candidates) {
+    const lowerLine = line.toLowerCase();
+    const matched = EXTRA_ASK_CUES.find((cue) => lowerLine.includes(cue));
+    if (matched) {
+      return { cue: matched, message: line };
+    }
+  }
+
+  const fallbackCue = EXTRA_ASK_CUES.find((cue) => lowerAll.includes(cue));
+  if (fallbackCue) {
+    return { cue: fallbackCue, message: lines[lines.length - 1] || String(text || '').trim() };
+  }
+  return null;
+}
+
+function updateExtraAskBanner(text) {
+  const banner = $('extra-ask-banner');
+  const match = detectExtraAskCue(text);
+  if (!match) {
+    state.detectedExtraAskMessage = '';
+    banner.hidden = true;
+    return;
+  }
+  state.detectedExtraAskMessage = match.message;
+  $('extra-ask-preview').textContent = `“${match.message.slice(0, 140)}” (matched “${match.cue}”)`;
+  banner.hidden = false;
+}
+
 function renderWorkspaceStatus() {
   const badge = $('ws-status');
+  const headerBadge = $('header-sync-badge');
+  const headerText = $('header-sync-text');
   const signoutBtn = $('ws-signout-btn');
   if (state.workspaceConnected && state.workspaceHandle) {
+    const handleLabel = state.workspaceHandle.startsWith('@')
+      ? state.workspaceHandle
+      : `@${state.workspaceHandle}`;
     badge.textContent = `Connected: ${state.workspaceHandle}`;
     badge.className = 'badge badge-green';
+    headerText.textContent = `Synced: ${handleLabel}`;
+    headerBadge.hidden = false;
     signoutBtn.hidden = false;
   } else {
     badge.textContent = 'Not connected';
     badge.className = 'badge badge-muted';
+    headerBadge.hidden = true;
     signoutBtn.hidden = true;
   }
 }
@@ -648,6 +712,189 @@ async function checkScope() {
   }
 }
 
+function buildBriefSummaryText(brief) {
+  if (!brief) return '';
+  const sections = [];
+  const pushList = (title, items, picker) => {
+    if (!Array.isArray(items) || items.length === 0) return;
+    sections.push(`${title}:\n${items.map((x) => `- ${picker(x)}`).join('\n')}`);
+  };
+  pushList('Confirmed', brief.confirmed, (i) => i.label || '');
+  pushList('Unclear', brief.unclear, (i) => i.label || '');
+  pushList('Missing', brief.missing, (i) => i.label || '');
+  pushList('Deliverables', brief.deliverables, (d) => d.text || '');
+  pushList('Not Included', brief.notIncluded, (e) => e.text || '');
+  pushList('Open Questions', brief.questions, (q) => q.question || '');
+  return sections.join('\n\n').slice(0, 4000);
+}
+
+function updateCopilotContextHint() {
+  const chatLen = $('chat-input').value.trim().length;
+  const hasBrief = Boolean(state.currentBrief);
+  const parts = [];
+  parts.push(
+    chatLen > 0
+      ? `Chat loaded (${chatLen.toLocaleString()} chars)`
+      : 'No chat loaded yet'
+  );
+  if (hasBrief) parts.push('+ analyzed brief summary');
+  $('copilot-context').textContent = `${parts.join(' ')} · PII masked before AI. Never sends automatically.`;
+}
+
+function renderCopilotThread() {
+  const thread = $('copilot-thread');
+  thread.textContent = '';
+  $('copilot-clear-btn').hidden = state.copilotMessages.length === 0;
+
+  for (const msg of state.copilotMessages) {
+    const bubble = document.createElement('article');
+    if (msg.role === 'user') {
+      bubble.className = 'copilot-msg copilot-msg-user';
+      const lbl = document.createElement('span');
+      lbl.className = 'copilot-label';
+      lbl.textContent = 'You';
+      const body = document.createElement('span');
+      body.textContent = msg.text;
+      bubble.append(lbl, body);
+    } else {
+      bubble.className = 'copilot-msg copilot-msg-assistant';
+      const header = document.createElement('div');
+      header.className = 'row-between';
+      const lbl = document.createElement('span');
+      lbl.className = 'copilot-label';
+      lbl.textContent = 'Co-Pilot';
+      header.appendChild(lbl);
+
+      if (msg.tone && msg.tone !== 'none') {
+        const toneBadge = document.createElement('span');
+        toneBadge.className =
+          msg.tone === 'firm'
+            ? 'badge badge-rose'
+            : msg.tone === 'neutral'
+              ? 'badge badge-muted'
+              : 'badge badge-green';
+        toneBadge.textContent = msg.tone;
+        header.appendChild(toneBadge);
+      }
+
+      const body = document.createElement('span');
+      body.textContent = msg.answer;
+      bubble.append(header, body);
+
+      if (msg.suggestedReply) {
+        const card = document.createElement('div');
+        card.className =
+          msg.tone === 'firm'
+            ? 'copilot-reply-card copilot-reply-card-firm'
+            : msg.tone === 'neutral'
+              ? 'copilot-reply-card copilot-reply-card-neutral'
+              : 'copilot-reply-card';
+
+        const cardLbl = document.createElement('span');
+        cardLbl.className = 'copilot-label';
+        cardLbl.textContent = 'Reply for Client';
+
+        const replyText = document.createElement('span');
+        replyText.textContent = msg.suggestedReply;
+
+        const row = document.createElement('div');
+        row.className = 'btn-row';
+
+        const insertBtn = document.createElement('button');
+        insertBtn.type = 'button';
+        insertBtn.className = 'btn btn-primary btn-sm';
+        insertBtn.textContent = 'Insert into Chat';
+        insertBtn.addEventListener('click', () => {
+          void insertIntoActiveChat(msg.suggestedReply);
+        });
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'btn btn-secondary btn-sm';
+        copyBtn.textContent = 'Copy';
+        copyBtn.addEventListener('click', () => {
+          void copyText(msg.suggestedReply);
+        });
+
+        row.append(insertBtn, copyBtn);
+        card.append(cardLbl, replyText, row);
+        bubble.appendChild(card);
+      }
+    }
+
+    thread.appendChild(bubble);
+  }
+}
+
+async function askCopilot(presetQuestion) {
+  if (state.busy.copilot) return;
+  showError('');
+
+  const input = $('copilot-input');
+  const question = String(presetQuestion !== undefined ? presetQuestion : input.value).trim();
+  if (!question) {
+    showError('Enter a question for Co-Pilot first.');
+    return;
+  }
+
+  const chatText = $('chat-input').value.trim();
+  const briefSummary = buildBriefSummaryText(state.currentBrief);
+  const workType = (state.currentBrief && state.currentBrief.workType) || 'auto';
+
+  state.apiBaseUrl = normalizeApiBase($('api-base-url').value);
+  state.busy.copilot = true;
+  $('copilot-ask-btn').disabled = true;
+  $('copilot-ask-btn').textContent = 'Thinking…';
+  document.querySelectorAll('.copilot-chip').forEach((btn) => {
+    btn.disabled = true;
+  });
+
+  state.copilotMessages.push({ role: 'user', text: question });
+  if (presetQuestion === undefined) {
+    input.value = '';
+  }
+  renderCopilotThread();
+
+  try {
+    const res = await fetch(`${state.apiBaseUrl}/api/assistant`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chatText,
+        question,
+        briefSummary: briefSummary || undefined,
+        workType,
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showError(body.error || 'Co-Pilot could not answer right now.');
+      state.copilotMessages.pop();
+      renderCopilotThread();
+      return;
+    }
+
+    state.copilotMessages.push({
+      role: 'assistant',
+      answer: String(body.answer || 'Not mentioned in chat.'),
+      suggestedReply: String(body.suggestedReply || '').trim(),
+      tone: String(body.tone || 'none'),
+    });
+    renderCopilotThread();
+  } catch {
+    showError('Network error reaching BriefReady Co-Pilot. Check Settings → API Base URL.');
+    state.copilotMessages.pop();
+    renderCopilotThread();
+  } finally {
+    state.busy.copilot = false;
+    $('copilot-ask-btn').disabled = false;
+    $('copilot-ask-btn').textContent = 'Ask →';
+    document.querySelectorAll('.copilot-chip').forEach((btn) => {
+      btn.disabled = false;
+    });
+  }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   chrome.storage.local.get(
     ['apiBaseUrl', 'workspaceHandle', 'workspaceConnected'],
@@ -690,6 +937,27 @@ document.addEventListener('DOMContentLoaded', () => {
   $('tab-intake').addEventListener('click', () => switchTab('intake'));
   $('tab-report').addEventListener('click', () => switchTab('report'));
   $('tab-scope').addEventListener('click', () => switchTab('scope'));
+  $('tab-copilot').addEventListener('click', () => switchTab('copilot'));
+
+  $('copilot-ask-btn').addEventListener('click', () => {
+    void askCopilot();
+  });
+  $('copilot-input').addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' && !ev.shiftKey) {
+      ev.preventDefault();
+      void askCopilot();
+    }
+  });
+  $('copilot-clear-btn').addEventListener('click', () => {
+    state.copilotMessages = [];
+    renderCopilotThread();
+  });
+  document.querySelectorAll('.copilot-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const q = btn.getAttribute('data-question') || '';
+      if (q) void askCopilot(q);
+    });
+  });
 
   $('read-chat-btn').addEventListener('click', () => {
     void readFromActiveTab('chat-input');
@@ -697,7 +965,18 @@ document.addEventListener('DOMContentLoaded', () => {
   $('load-sample-btn').addEventListener('click', () => {
     $('chat-input').value = SAMPLE_CHAT;
     updateChatCount();
+    updateExtraAskBanner(SAMPLE_CHAT);
     $('source-meta').textContent = 'Loaded built-in EN/Hinglish sample chat.';
+  });
+  $('extra-ask-dismiss').addEventListener('click', () => {
+    $('extra-ask-banner').hidden = true;
+  });
+  $('extra-ask-check-btn').addEventListener('click', () => {
+    if (state.detectedExtraAskMessage) {
+      $('scope-input').value = state.detectedExtraAskMessage;
+    }
+    $('extra-ask-banner').hidden = true;
+    switchTab('scope');
   });
   $('live-watch-toggle').addEventListener('change', (ev) => {
     void toggleLiveWatch(ev.target.checked);

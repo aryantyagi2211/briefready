@@ -117,10 +117,10 @@ function ChangeOrderApprovalInner() {
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-[#d6cbb8] bg-white px-3 py-1.5 text-xs font-semibold text-[#1e1914] hover:bg-[#f3ece0] print:hidden"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-[#8c7f6a] bg-white px-3.5 py-2 text-xs font-semibold text-[#1e1914] transition hover:bg-[#f3ece0] print:hidden"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  Print / PDF
+                  Save as PDF
                 </button>
               )}
             </div>

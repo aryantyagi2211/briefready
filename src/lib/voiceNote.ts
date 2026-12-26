@@ -263,6 +263,54 @@ export function matchQuoteToSegment(
   };
 }
 
+export function countPiiTokens(tokenMap: Record<string, string>): PiiCounts {
+  const piiCounts: PiiCounts = {
+    emails: 0,
+    phones: 0,
+    upiIds: 0,
+  };
+  for (const token of Object.keys(tokenMap)) {
+    if (token.startsWith('[EMAIL_')) piiCounts.emails += 1;
+    else if (token.startsWith('[PHONE_')) piiCounts.phones += 1;
+    else if (token.startsWith('[UPI_')) piiCounts.upiIds += 1;
+  }
+  return piiCounts;
+}
+
+/**
+ * Formats detected PII counts into a compact human-readable badge
+ * (e.g. "1 phone masked", "1 phone, 1 email masked"). Returns null if zero.
+ */
+export function formatPiiCountLabel(counts: PiiCounts): string | null {
+  const parts: string[] = [];
+  if (counts.phones > 0) {
+    parts.push(`${counts.phones} phone${counts.phones === 1 ? '' : 's'}`);
+  }
+  if (counts.emails > 0) {
+    parts.push(`${counts.emails} email${counts.emails === 1 ? '' : 's'}`);
+  }
+  if (counts.upiIds > 0) {
+    parts.push(`${counts.upiIds} UPI ID${counts.upiIds === 1 ? '' : 's'}`);
+  }
+  if (parts.length === 0) return null;
+  return `${parts.join(', ')} masked`;
+}
+
+/**
+ * Masks PII inside a live call transcript before previewing or sending
+ * to the Live "Ask Next" coach (/api/analyze).
+ */
+export function maskLiveTranscriptText(rawText: string): {
+  maskedText: string;
+  piiCounts: PiiCounts;
+} {
+  const { maskedText, tokenMap } = maskPII(rawText);
+  return {
+    maskedText,
+    piiCounts: countPiiTokens(tokenMap),
+  };
+}
+
 /**
  * Masks PII across all transcript segments and the joined full transcript
  * using a single shared token pass so placeholders stay consistent.
@@ -275,17 +323,7 @@ export function maskVoiceTranscript(raw: TranscribeProposal): {
   const joined = raw.segments.map((seg) => seg.text.trim()).join('\n');
   const { maskedText: maskedJoined, tokenMap } = maskPII(joined);
   const maskedLines = maskedJoined.split('\n');
-
-  const piiCounts: PiiCounts = {
-    emails: 0,
-    phones: 0,
-    upiIds: 0,
-  };
-  for (const token of Object.keys(tokenMap)) {
-    if (token.startsWith('[EMAIL_')) piiCounts.emails += 1;
-    else if (token.startsWith('[PHONE_')) piiCounts.phones += 1;
-    else if (token.startsWith('[UPI_')) piiCounts.upiIds += 1;
-  }
+  const piiCounts = countPiiTokens(tokenMap);
 
   const segments: VoiceSegment[] = raw.segments.map((seg, idx) => {
     const safeStart = Math.max(0, seg.startSec);

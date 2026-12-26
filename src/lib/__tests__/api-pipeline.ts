@@ -10,7 +10,9 @@ import {
 import { runMergeReplyPipeline, type MergeProposalFn } from '../mergeReply';
 import { checkRateLimit, checkRateLimitAsync } from '../rateLimit';
 import { BriefResultSchema } from '../schema';
+import { runAssistantPipeline, type AssistantProposalFn } from '../assistant';
 import { POST as analyzePost } from '../../app/api/analyze/route';
+import { POST as assistantPost } from '../../app/api/assistant/route';
 import { POST as mergeReplyPost } from '../../app/api/merge-reply/route';
 import { POST as scopeGuardPost } from '../../app/api/scope-guard/route';
 
@@ -568,6 +570,76 @@ async function main(): Promise<void> {
     const originalItem = unverifiedResult.brief.unclear.find((i) => i.id === 'item-deadline-1');
     assert.ok(originalItem);
     assert.equal(originalItem.clientAnswer, undefined);
+  });
+
+  // 11. Assistant Co-Pilot masks PII before LLM and rejects empty questions with 400
+  await check('runAssistantPipeline masks PII before LLM and /api/assistant rejects empty questions with 400', async () => {
+    const rawPhone = '+91 98765 44556';
+    const rawEmail = 'client@copilotdemo.in';
+    const rawUpi = 'demo@okicici';
+    let seenChat = '';
+    let seenQuestion = '';
+
+    const mockAssistantFn: AssistantProposalFn = async ({
+      maskedChat,
+      maskedQuestion,
+    }) => {
+      seenChat = maskedChat;
+      seenQuestion = maskedQuestion;
+      assert.ok(!maskedChat.includes(rawPhone));
+      assert.ok(!maskedChat.includes(rawEmail));
+      assert.ok(!maskedQuestion.includes(rawUpi));
+      assert.ok(maskedChat.includes('[PHONE_1]'));
+      assert.ok(maskedChat.includes('[EMAIL_1]'));
+      assert.ok(maskedQuestion.includes('[UPI_1]'));
+      return {
+        proposal: {
+          answer: 'Budget is Not mentioned in chat. Contact shared at [PHONE_1].',
+          suggestedReply: 'Thanks! Before we start, could you share your target budget and email [EMAIL_1]?',
+          tone: 'warm',
+        },
+        modelUsed: 'mock-assistant',
+      };
+    };
+
+    const res = await runAssistantPipeline(
+      {
+        chatText: `Need website soon. Call ${rawPhone} or mail ${rawEmail}.`,
+        question: `Should I share advance UPI ${rawUpi}?`,
+        workType: 'website_app',
+      },
+      mockAssistantFn
+    );
+    assert.ok(seenChat.length > 0 && seenQuestion.length > 0);
+    assert.ok(res.answer.includes(rawPhone));
+    assert.ok(res.suggestedReply.includes(rawEmail));
+    assert.equal(res.tone, 'warm');
+
+    const emptyQuestionRes = await assistantPost(
+      new Request('http://localhost/api/assistant', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-forwarded-for': `assistant-empty-${Date.now()}`,
+        },
+        body: JSON.stringify({ chatText: 'Need a logo.', question: '   ' }),
+      })
+    );
+    assert.equal(emptyQuestionRes.status, 400);
+    const errJson = (await emptyQuestionRes.json()) as { error?: unknown };
+    assert.equal(typeof errJson.error, 'string');
+
+    const malformedRes = await assistantPost(
+      new Request('http://localhost/api/assistant', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-forwarded-for': `assistant-bad-${Date.now()}`,
+        },
+        body: '{invalid json',
+      })
+    );
+    assert.equal(malformedRes.status, 400);
   });
 
   console.log(`\nALL ${passed} API PIPELINE CHECKS PASSED!`);

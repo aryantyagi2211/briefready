@@ -970,7 +970,28 @@ function SavedBriefPageInner() {
               </div>
             )}
 
-            {changeOrders.length > 0 && (
+            {changeOrders.length > 0 && (() => {
+              const approvedOrders = changeOrders.filter((o) => o.status === 'approved');
+              const pendingOrders = changeOrders.filter((o) => o.status === 'pending');
+              const approvedTotalsByCurrency = new Map<'INR' | 'USD', number>();
+              for (const o of approvedOrders) {
+                approvedTotalsByCurrency.set(
+                  o.currency,
+                  (approvedTotalsByCurrency.get(o.currency) ?? 0) + o.total
+                );
+              }
+              const approvedTotalText =
+                approvedTotalsByCurrency.size === 0
+                  ? '—'
+                  : Array.from(approvedTotalsByCurrency.entries())
+                      .map(([curr, amt]) => formatCurrency(amt, curr))
+                      .join(' + ');
+              const approvedShiftDays = approvedOrders.reduce(
+                (sum, o) => sum + o.deliveryShiftDays,
+                0
+              );
+
+              return (
               <section
                 aria-label="Change Orders"
                 className="paper-sheet paper-sheet-shadow-sm space-y-3 p-5"
@@ -983,6 +1004,32 @@ function SavedBriefPageInner() {
                     {changeOrders.length}
                   </span>
                 </div>
+                <dl className="grid grid-cols-2 gap-2 rounded-md border border-[#d6cbb8] bg-[#fbf8f1] p-3 text-xs sm:grid-cols-4">
+                  <div>
+                    <dt className="text-[#574e42]">Approved</dt>
+                    <dd className="mt-0.5 font-mono font-bold text-emerald-800">
+                      {approvedOrders.length}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#574e42]">Pending</dt>
+                    <dd className="mt-0.5 font-mono font-bold text-amber-900">
+                      {pendingOrders.length}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#574e42]">Approved Total</dt>
+                    <dd className="mt-0.5 font-mono font-bold text-[#1e1914]">
+                      {approvedTotalText}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#574e42]">Approved Shift</dt>
+                    <dd className="mt-0.5 font-mono font-bold text-[#1e1914]">
+                      {approvedShiftDays > 0 ? `+${approvedShiftDays} days` : '0 days'}
+                    </dd>
+                  </div>
+                </dl>
                 <ul className="space-y-2.5">
                   {changeOrders.map((order) => (
                     <li
@@ -1052,7 +1099,8 @@ function SavedBriefPageInner() {
                   ))}
                 </ul>
               </section>
-            )}
+              );
+            })()}
             </div>
           </div>
         )}

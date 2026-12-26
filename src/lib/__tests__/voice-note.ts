@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { detectVagueTerms } from '../detectVagueTerms';
 import {
+  formatPiiCountLabel,
   formatTimestamp,
+  maskLiveTranscriptText,
   maskVoiceTranscript,
   matchQuoteToSegment,
   MAX_VOICE_FILE_BYTES,
@@ -148,6 +150,34 @@ function main(): void {
 
     const m2 = detectVagueTerms('Budget baad me final karenge.');
     assert.ok(m2.some((f) => f.term.toLowerCase() === 'baad me'));
+  });
+
+  check('live call mode masks PII before coach analysis and formats badge + segment timestamps', () => {
+    const rawPhone = '+91 98765 11223';
+    const rawEmail = 'founder@jaipurbakes.in';
+    const liveLines = [
+      { id: 'live-1', startSec: 4, endSec: 6, text: `Call me on ${rawPhone} for bakery site.` },
+      { id: 'live-2', startSec: 19, endSec: 22, text: `Send quote to ${rawEmail} jaldi.` },
+    ];
+    assert.equal(formatTimestamp(liveLines[0].startSec), '0:04');
+    assert.equal(formatTimestamp(liveLines[1].startSec), '0:19');
+
+    const masked = maskLiveTranscriptText(liveLines.map((l) => l.text).join('\n'));
+    assert.ok(!masked.maskedText.includes(rawPhone));
+    assert.ok(!masked.maskedText.includes(rawEmail));
+    assert.ok(masked.maskedText.includes('[PHONE_1]'));
+    assert.ok(masked.maskedText.includes('[EMAIL_1]'));
+    assert.equal(masked.piiCounts.phones, 1);
+    assert.equal(masked.piiCounts.emails, 1);
+    assert.equal(formatPiiCountLabel(masked.piiCounts), '1 phone, 1 email masked');
+    assert.equal(
+      formatPiiCountLabel({ emails: 0, phones: 0, upiIds: 0 }),
+      null
+    );
+    assert.equal(
+      formatPiiCountLabel({ emails: 0, phones: 1, upiIds: 0 }),
+      '1 phone masked'
+    );
   });
 
   console.log(`\nALL ${passed} VOICE NOTE CHECKS PASSED!`);
