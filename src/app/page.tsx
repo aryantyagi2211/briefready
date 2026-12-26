@@ -61,7 +61,7 @@ export default function HomePage() {
       />
 
       {!workspace.brief ? (
-        <header className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-5 sm:px-6">
+        <header className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="paper-sheet-shadow-sm -rotate-1">
             <div className="paper-strip inline-flex items-center gap-2 bg-[#fbf8f1] px-4 py-2">
               <ShieldCheck className="h-5 w-5 text-[#ff6b1a]" />
@@ -83,7 +83,7 @@ export default function HomePage() {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={workspace.isLoading}
-              className="paper-sheet-shadow-sm paper-strip inline-flex items-center gap-1.5 bg-[#fbf8f1] px-3 py-2 text-xs font-medium text-[#1e1914] transition hover:bg-white disabled:opacity-50"
+              className="paper-sheet-shadow-sm paper-strip inline-flex min-h-10 items-center gap-1.5 bg-[#fbf8f1] px-3.5 py-2 text-xs font-medium text-[#1e1914] transition hover:bg-white disabled:opacity-50"
             >
               <Upload className="h-3.5 w-3.5" />
               Import JSON
@@ -109,7 +109,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={resetWorkspace}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#d6cbb8] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1e1914] transition hover:bg-[#f3ece0]"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[#d6cbb8] bg-white px-3 py-2 text-xs font-medium text-[#1e1914] transition hover:bg-[#f3ece0]"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 New
@@ -117,7 +117,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={workspace.exportJson}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#d6cbb8] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1e1914] transition hover:bg-[#f3ece0]"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[#d6cbb8] bg-white px-3 py-2 text-xs font-medium text-[#1e1914] transition hover:bg-[#f3ece0]"
               >
                 <FileJson className="h-3.5 w-3.5" />
                 Export .json
@@ -125,7 +125,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={workspace.downloadMarkdown}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#d6cbb8] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1e1914] transition hover:bg-[#f3ece0]"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[#d6cbb8] bg-white px-3 py-2 text-xs font-medium text-[#1e1914] transition hover:bg-[#f3ece0]"
               >
                 <Download className="h-3.5 w-3.5" />
                 Download .md
@@ -134,7 +134,7 @@ export default function HomePage() {
                 type="button"
                 disabled={workspace.isCreatingLink}
                 onClick={workspace.createClientLink}
-                className="paper-btn-orange paper-strip inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+                className="paper-btn-orange paper-strip inline-flex min-h-10 items-center gap-1.5 px-3.5 py-2 text-xs font-semibold disabled:opacity-50"
               >
                 {workspace.isCreatingLink ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -149,7 +149,7 @@ export default function HomePage() {
         </header>
       )}
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-3 sm:px-6">
         {!workspace.brief ? (
           <IntakePanel
             requestText={workspace.requestText}

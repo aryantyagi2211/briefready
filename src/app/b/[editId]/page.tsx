@@ -499,7 +499,7 @@ function SavedBriefPageInner() {
                   type="button"
                   disabled={isRefreshing || hasUnsavedEdits}
                   onClick={() => void refreshStatus(true)}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#d6cbb8] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1e1914] transition hover:bg-[#f3ece0] disabled:opacity-50"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[#d6cbb8] bg-white px-3 py-2 text-xs font-medium text-[#1e1914] transition hover:bg-[#f3ece0] disabled:opacity-50"
                   title={
                     hasUnsavedEdits
                       ? 'Save local edits before refreshing from the server.'
@@ -518,7 +518,7 @@ function SavedBriefPageInner() {
                     type="button"
                     disabled={isLinkingWorkspace}
                     onClick={() => void saveToMyBriefs()}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-100 disabled:opacity-50"
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-100 disabled:opacity-50"
                   >
                     {isLinkingWorkspace ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -685,8 +685,11 @@ function SavedBriefPageInner() {
               </h2>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-slate-700">
-                    Shareable Client Answer Link (read-only + answer)
+                  <label className="text-xs font-semibold text-slate-800">
+                    Shareable Client Link{' '}
+                    <span className="font-normal text-slate-600">
+                      (Safe to send — no login, contact details hidden)
+                    </span>
                   </label>
                   <div className="flex items-center gap-2">
                     <input
@@ -723,8 +726,11 @@ function SavedBriefPageInner() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-slate-700">
-                    Private Saved Edit Link (keep this safe)
+                  <label className="text-xs font-semibold text-slate-800">
+                    Private Edit Link{' '}
+                    <span className="font-normal text-slate-600">
+                      (Keep this private — full editing &amp; Delete Data)
+                    </span>
                   </label>
                   <div className="flex items-center gap-2">
                     <input
@@ -971,7 +977,7 @@ function SavedBriefPageInner() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="font-[family-name:var(--font-display)] text-2xl text-[#1e1914]">
-                    Change Orders
+                    Change-Order Approval Requests
                   </h2>
                   <span className="rounded-full bg-[#f3ece0] px-2.5 py-0.5 font-mono text-xs font-semibold text-[#574e42]">
                     {changeOrders.length}
@@ -998,10 +1004,10 @@ function SavedBriefPageInner() {
                             }`}
                           >
                             {order.status === 'approved'
-                              ? 'Approved'
+                              ? 'Approved Change Order'
                               : order.status === 'declined'
                                 ? 'Declined'
-                                : 'Pending'}
+                                : 'Pending Client Approval'}
                           </span>
                         </div>
                         <p className="font-mono text-[#574e42]">

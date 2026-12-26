@@ -125,10 +125,10 @@ function ChangeOrderApprovalInner() {
               )}
             </div>
             <h1 className="mt-3 font-[family-name:var(--font-display)] text-3xl leading-tight text-[#1e1914]">
-              Change-Order Estimate
+              Change-Order Approval Request
             </h1>
             <p className="mt-1 text-xs text-[#574e42]">
-              No login required. Review this requested change and approve or decline below.
+              No login required. Review this Change-Order Approval Request and approve or decline below.
             </p>
           </div>
         </div>
@@ -174,10 +174,10 @@ function ChangeOrderApprovalInner() {
                   {order.status === 'declined' && <XCircle className="h-3.5 w-3.5" />}
                   {order.status === 'pending' && <Clock className="h-3.5 w-3.5" />}
                   {order.status === 'approved'
-                    ? 'Approved'
+                    ? 'Approved Change Order'
                     : order.status === 'declined'
                       ? 'Declined'
-                      : 'Pending review'}
+                      : 'Pending Client Approval'}
                 </span>
               </div>
 

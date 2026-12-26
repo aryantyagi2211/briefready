@@ -339,7 +339,9 @@ export function ScopeGuardPanel({
           className="paper-btn-orange paper-strip inline-flex min-h-11 items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isChecking ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
-          Check Against Scope →
+          {isChecking
+            ? 'Masking PII → Comparing against brief → Verifying citations…'
+            : 'Check Against Scope →'}
         </button>
 
         {result && (
@@ -631,11 +633,16 @@ export function ScopeGuardPanel({
                                 className="paper-btn-orange paper-strip inline-flex min-h-11 w-full items-center justify-center gap-2 px-4 py-2.5 text-sm font-bold disabled:opacity-50"
                               >
                                 {isCreatingOrder ? (
-                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                  <>
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                    Calculating totals → Generating approval link…
+                                  </>
                                 ) : (
-                                  <FilePlus2 className="h-4 w-4" />
+                                  <>
+                                    <FilePlus2 className="h-4 w-4" />
+                                    Create Change-Order Approval Request
+                                  </>
                                 )}
-                                Generate Approval Link
                               </button>
                             </div>
                           )}
@@ -644,7 +651,7 @@ export function ScopeGuardPanel({
                             <div className="mt-3 space-y-2 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-950">
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="font-semibold">
-                                  Approval link ready ·{' '}
+                                  Change-Order Approval Request ready ·{' '}
                                   {formatCurrency(created.order.total, created.order.currency)}
                                 </span>
                                 <Link

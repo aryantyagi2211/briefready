@@ -12,6 +12,7 @@ const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
   subsets: ["latin"],
   display: "swap",
+  preload: false,
 });
 
 const caveatBrush = Caveat_Brush({
@@ -19,6 +20,7 @@ const caveatBrush = Caveat_Brush({
   variable: "--font-caveat-brush",
   subsets: ["latin"],
   display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {

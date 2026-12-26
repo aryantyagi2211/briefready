@@ -1,5 +1,7 @@
 # BriefReady
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 **Team Z — CodeWarriors India 2026 · Final Round 3 Submission**
 
 BriefReady turns messy English and Hinglish client conversations (text or short voice notes) into clear, quote-verified, editable project briefs—with one-click Scope Guard checks, INR/USD change-order approval links, and a zero-build Chrome Side-Panel Extension.
@@ -207,5 +209,6 @@ See [`extension/README.md`](extension/README.md) for supported sites, privacy no
 
 - **Team Z — CodeWarriors India 2026**
 - Built solo by **Aryan Tyagi** ([github.com/aryantyagi2211](https://github.com/aryantyagi2211)).
+- Released under the [MIT License](LICENSE).
 
 > **Disclaimer:** BriefReady creates a working project record, not a legal contract or formal tax/legal advice. Every unknown is marked “To be confirmed”.

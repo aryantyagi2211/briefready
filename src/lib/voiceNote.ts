@@ -98,7 +98,7 @@ export function validateAudioFile(file: {
       ok: false,
       status: 415,
       error:
-        'Unsupported audio format. Please use .webm, .mp4, .mp3, .ogg, .wav, or .m4a.',
+        'Unsupported audio format. Please use .mp3, .wav, .m4a, .ogg, .webm, or .mp4.',
     };
   }
 

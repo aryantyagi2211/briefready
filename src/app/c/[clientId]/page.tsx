@@ -433,11 +433,16 @@ function ClientAnswerPageInner() {
               className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md border border-[#8c7f6a] bg-white px-4 py-2.5 text-sm font-medium text-[#1e1914] transition hover:bg-[#f3ece0] disabled:opacity-50"
             >
               {isSubmitting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Saving answers → Updating brief…
+                </>
               ) : (
-                <Save className="h-4 w-4" />
+                <>
+                  <Save className="h-4 w-4" />
+                  Save Answers
+                </>
               )}
-              Save Answers
             </button>
             <button
               type="button"
@@ -446,11 +451,16 @@ function ClientAnswerPageInner() {
               className="paper-btn-orange paper-strip inline-flex min-h-11 flex-1 items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold disabled:opacity-50"
             >
               {isSubmitting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Confirming answers → Updating brief…
+                </>
               ) : (
-                <CheckCircle2 className="h-4 w-4" />
+                <>
+                  <CheckCircle2 className="h-4 w-4" />
+                  Confirm project details
+                </>
               )}
-              Confirm project details
             </button>
           </div>
         </div>

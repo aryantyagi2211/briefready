@@ -125,7 +125,9 @@ export function MergeReplyPanel({
           className="paper-btn-orange paper-strip inline-flex min-h-11 items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isMerging ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
-          Merge Client Reply →
+          {isMerging
+            ? 'Masking PII → Matching answers → Verifying reply quotes…'
+            : 'Merge Client Reply →'}
         </button>
 
         {result && (

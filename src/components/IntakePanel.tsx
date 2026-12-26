@@ -63,12 +63,12 @@ export function IntakePanel({
   const isLengthValid = trimmedLen >= 5 && trimmedLen <= 8000;
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-8">
-      <section className="relative flex flex-col items-center gap-4 pt-2 text-center">
-        <div className="relative flex w-full flex-col items-center gap-7 xl:flex-row xl:justify-center xl:gap-0">
+    <div className="mx-auto w-full max-w-5xl space-y-4">
+      <section className="relative flex flex-col items-center gap-2 pt-0 text-center">
+        <div className="relative flex w-full flex-col items-center gap-4 xl:flex-row xl:justify-center xl:gap-0">
           <div className="paper-sheet-shadow w-full max-w-[50rem] xl:shrink-0">
-            <div className="paper-sheet bg-white px-6 py-6 sm:px-12 sm:py-8">
-              <h2 className="text-balance font-[family-name:var(--font-display)] text-4xl leading-tight text-[#1e1914] sm:text-5xl">
+            <div className="paper-sheet bg-white px-5 py-4 sm:px-9 sm:py-5">
+              <h2 className="text-balance font-[family-name:var(--font-display)] text-3xl leading-tight text-[#1e1914] sm:text-5xl">
                 Turn vague client messages
                 <br />
                 into <span className="highlighter-green inline-block">quote-verified</span>{' '}
@@ -76,9 +76,9 @@ export function IntakePanel({
               </h2>
             </div>
           </div>
-          <div className="paper-sheet-shadow relative mt-1 w-44 -rotate-2 self-end sm:mr-4 xl:-ml-16 xl:mt-7 xl:mr-0 xl:shrink-0 xl:self-start xl:rotate-3">
+          <div className="paper-sheet-shadow relative mt-1 w-44 -rotate-2 self-end sm:mr-4 xl:-ml-16 xl:mt-4 xl:mr-0 xl:shrink-0 xl:self-start xl:rotate-3">
             <span aria-hidden="true" className="paper-tape absolute -top-2 left-1/2 z-10 h-5 w-20 -translate-x-1/2 -rotate-3" />
-            <aside className="paper-sheet paper-sticky-note px-4 py-4 text-left font-[family-name:var(--font-display)] text-2xl leading-tight text-amber-950">
+            <aside className="paper-sheet paper-sticky-note px-4 py-3 text-left font-[family-name:var(--font-display)] text-2xl leading-tight text-amber-950">
               Clear Brief.<br />Confident Quote.
             </aside>
           </div>
@@ -96,7 +96,7 @@ export function IntakePanel({
         <span aria-hidden="true" className="paper-tape absolute -top-2 right-8 z-10 h-4 w-20 rotate-3" />
         <article
           aria-label="Client request intake"
-          className="paper-sheet space-y-5 p-5 sm:p-7"
+          className="paper-sheet space-y-3.5 p-4 sm:p-5"
         >
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#574e42]">
@@ -190,12 +190,12 @@ export function IntakePanel({
           </div>
           <textarea
             id="client-request-input"
-            rows={4}
+            rows={3}
             maxLength={8000}
             value={requestText}
             onChange={(e) => onRequestTextChange(e.target.value)}
             placeholder="e.g. Bhai ek simple sa modern website chahiye hamari bakery ke liye, menu aur WhatsApp order button lagana hai..."
-            className="w-full rounded-md border border-[#d6cbb8] bg-[#f3ece0] p-4 text-sm leading-relaxed text-[#1e1914] placeholder:text-[#756b5e] transition focus:border-[#8c7f6a] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#ff6b1a]/20"
+            className="w-full rounded-md border border-[#d6cbb8] bg-[#f3ece0] p-3 text-sm leading-relaxed text-[#1e1914] placeholder:text-[#756b5e] transition focus:border-[#8c7f6a] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#ff6b1a]/20"
           />
           <p className="mt-1.5 text-xs text-[#574e42]">
             Minimum 5 characters. WhatsApp chats, emails, and short voice-note
@@ -252,16 +252,16 @@ export function IntakePanel({
           type="button"
           onClick={onAnalyze}
           disabled={isLoading || !isLengthValid}
-          className="paper-btn-orange paper-strip inline-flex w-full items-center justify-center gap-2 px-5 py-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:self-end"
+          className="paper-btn-orange paper-strip inline-flex min-h-11 w-full items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:self-end"
         >
           {isLoading ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              Analyzing request...
+              Masking PII → Checking quotes with AI → Scoring readiness…
             </>
           ) : (
             <>
-              Analyze Request →
+              Analyze Brief →
               <ArrowRight className="h-4 w-4" />
             </>
           )}

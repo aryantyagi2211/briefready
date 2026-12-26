@@ -268,7 +268,7 @@ export function VoiceNoteIntake({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs leading-relaxed text-[#574e42]">
-          Upload a WhatsApp voice note (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.webm`)
+          Upload a WhatsApp voice note (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.webm`, `.mp4`)
           or record in your browser. Max{' '}
           <strong className="text-[#1e1914]">
             {Math.round(MAX_VOICE_FILE_BYTES / (1024 * 1024))} MB / 3 min

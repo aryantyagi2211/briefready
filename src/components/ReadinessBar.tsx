@@ -38,7 +38,7 @@ export function ReadinessBar({ brief }: { brief: BriefResult }) {
         className="paper-tape absolute -top-1.5 left-8 z-10 h-3.5 w-14 -rotate-2"
       />
       <div className="paper-sheet flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-        <div className="flex min-w-56 flex-1 items-center gap-3">
+        <div className="flex min-w-56 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
           <strong className="shrink-0 font-mono text-xs tabular-nums text-[#1e1914]">
             {readiness.score}% Ready
           </strong>
@@ -48,7 +48,7 @@ export function ReadinessBar({ brief }: { brief: BriefResult }) {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={readiness.score}
-            className="h-2.5 min-w-16 flex-1 overflow-hidden rounded-full bg-[#f3ece0] p-0.5"
+            className="h-2.5 min-w-16 max-w-44 flex-1 overflow-hidden rounded-full bg-[#f3ece0] p-0.5"
           >
             <div
               className={`h-full rounded-full transition-[width] ${status.bar}`}
@@ -58,6 +58,9 @@ export function ReadinessBar({ brief }: { brief: BriefResult }) {
           <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold ${status.className}`}>
             <StatusIcon className="h-3.5 w-3.5" />
             {status.label}
+          </span>
+          <span className="text-xs leading-snug text-[#574e42]">
+            {readiness.summary}
           </span>
         </div>
 
@@ -83,9 +86,6 @@ export function ReadinessBar({ brief }: { brief: BriefResult }) {
             <dd className="font-mono">{readiness.p1OpenCount}</dd>
           </div>
         </dl>
-        <p className="basis-full text-xs leading-relaxed text-[#574e42]">
-          {readiness.summary}
-        </p>
       </div>
     </section>
   );
