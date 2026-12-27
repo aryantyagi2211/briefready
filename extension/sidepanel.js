@@ -1437,6 +1437,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   $('chat-input').addEventListener('input', () => {
     updateChatCount();
+    updateExtraAskBanner($('chat-input').value);
     saveCurrentChatDraft();
   });
   $('analyze-btn').addEventListener('click', () => {
