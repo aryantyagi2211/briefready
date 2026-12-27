@@ -50,8 +50,9 @@ const ASSISTANT_SYSTEM_INSTRUCTION = [
   '- When asked what is still missing or unclear, list EVERY missing/unclear item as crisp bullet points (`- Label: short detail`), covering hosting/domain, taxes/GST, content/photos owner, revisions, exact deadline, and advance/payment terms whenever they are missing or unclear.',
   '- For other questions, keep `answer` concise and plain English (2–4 sentences max).',
   '- Preserve placeholders like [EMAIL_1], [PHONE_1], or [UPI_1] verbatim if referenced.',
-  '- If a client reply makes sense, set `suggestedReply` to a polite, ready-to-send message matching the client language/tone (English or polite Hinglish) and set `tone` to "warm", "neutral", or "firm".',
-  '- CRITICAL COMPLETENESS RULE: Whenever `answer` lists missing or unclear items (e.g., for "What\'s still missing?"), `suggestedReply` MUST explicitly ask about ALL of those missing/unclear items (including hosting/domain, taxes/GST, content/photos owner, revisions, exact deadline, and advance/payment terms if listed) — never drop or skip any item. Use concise numbered points like (1), (2), (3)... so it stays natural and easy to read on WhatsApp.',
+  '- If a client reply makes sense, set `suggestedReply` to a polite, ready-to-send message matching the client language/tone (English or polite Hinglish) and set `tone` to "warm", "neutral", or "firm". Start with a clean, professional "Hi!" rather than defaulting to "Bhaiya," unless the user explicitly writes "Bhaiya".',
+  '- CRITICAL COMPLETENESS RULE: Whenever `answer` lists missing or unclear items (e.g., for "What\'s still missing?"), `suggestedReply` MUST explicitly ask about ALL of those missing/unclear items (including hosting/domain, taxes/GST, content/photos owner, revisions, exact deadline, and advance/payment terms if listed) — never drop or skip any item.',
+  '- FORMATTING RULE: Format numbered follow-up points as clean line-by-line items separated by `\\n` line breaks (NOT one mashed paragraph). Put a blank line between the opening sentence and the numbered list, like:\n  Hi! Quote finalize karne se pehle kuch details confirm karni hain:\n  \n  1. Hosting aur domain aapke naam pe chahiye ya main setup karun?\n  2. Taxes/GST aur advance payment terms kya rahenge?',
   '- If the question is internal-only (no reply needed), set `suggestedReply` to "" and `tone` to "none".',
   '- Return ONLY valid JSON matching the exact schema.',
 ].join('\n');
@@ -186,16 +187,37 @@ function extractOpenSummarySection(briefSummary: string): string {
   return captured.join('\n');
 }
 
-function joinNatural(items: string[]): string {
-  if (items.length <= 1) return items[0] ?? '';
-  if (items.length === 2) return `${items[0]} and ${items[1]}`;
-  return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`;
+function normalizeNumberedLines(text: string): string {
+  // Split inline "(1) ... (2) ..." markers into clean line-by-line "1. ..." items.
+  let out = text.replace(/\r\n/g, '\n').trim();
+  if (/\(\s*1\s*\)\s+/.test(out) && /\(\s*2\s*\)\s+/.test(out)) {
+    out = out.replace(/:\s*\(\s*1\s*\)\s+/, ':\n\n1. ');
+    out = out.replace(/\s*\(\s*(\d+)\s*\)\s+/g, (_match, num: string, offset: number) =>
+      offset === 0 ? `${num}. ` : `\n${num}. `
+    );
+  } else if (/\s+1\.\s+/.test(out) && /\s+2\.\s+/.test(out) && !out.includes('\n1. ')) {
+    out = out.replace(/:\s+1\.\s+/, ':\n\n1. ');
+    out = out.replace(/\s+(\d+)\.\s+/g, (_match, num: string) => `\n${num}. `);
+  }
+  return out
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+$/g, ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function getNextNumberedIndex(text: string): number {
+  const matches = Array.from(text.matchAll(/^(\d+)\.\s+/gm));
+  if (matches.length === 0) return 1;
+  return Number(matches[matches.length - 1][1]) + 1;
 }
 
 /**
  * Deterministic safety net: when answering "what's still missing?" style
  * questions, guarantees that every canonical missing/unclear topic mentioned
- * in `answer` or `briefSummary` is explicitly asked about in `suggestedReply`.
+ * in `answer` or `briefSummary` is explicitly asked about in `suggestedReply`,
+ * formatted as clean line-by-line numbered items.
  */
 export function ensureCompleteSuggestedReply(params: {
   question: string;
@@ -204,8 +226,16 @@ export function ensureCompleteSuggestedReply(params: {
   answer: string;
   suggestedReply: string;
 }): string {
-  const reply = params.suggestedReply.trim();
+  let reply = params.suggestedReply.trim();
   if (!reply) return '';
+
+  // Avoid defaulting to "Bhaiya," unless the freelancer/client explicitly uses it
+  if (!/\bbhaiya\b/i.test(params.question) && /^bhaiya[,!\s]+/i.test(reply)) {
+    const rest = reply.replace(/^bhaiya[,!\s]+/i, '');
+    reply = rest ? `Hi! ${rest.charAt(0).toUpperCase()}${rest.slice(1)}` : 'Hi!';
+  }
+
+  reply = normalizeNumberedLines(reply);
   if (!MISSING_QUESTION_REGEX.test(params.question)) return reply;
 
   const openSummary = extractOpenSummarySection(params.briefSummary);
@@ -222,12 +252,17 @@ export function ensureCompleteSuggestedReply(params: {
 
   if (dropped.length === 0) return reply;
 
-  const separator = /[.!?…]"?$/.test(reply) ? ' ' : '. ';
-  const addition = isHinglish
-    ? `Saath hi please yeh bhi confirm kar dein: ${joinNatural(dropped)}?`
-    : `Could you also confirm ${joinNatural(dropped)}?`;
+  const nextNum = getNextNumberedIndex(reply);
+  if (nextNum > 1) {
+    const extraLines = dropped.map((item, idx) => `${nextNum + idx}. ${item.charAt(0).toUpperCase()}${item.slice(1)}?`);
+    return `${reply}\n${extraLines.join('\n')}`;
+  }
 
-  return `${reply}${separator}${addition}`;
+  const intro = isHinglish
+    ? 'Saath hi please yeh details bhi confirm kar dein:'
+    : 'Could you also confirm these details:';
+  const extraLines = dropped.map((item, idx) => `${idx + 1}. ${item.charAt(0).toUpperCase()}${item.slice(1)}?`);
+  return `${reply}\n\n${intro}\n\n${extraLines.join('\n')}`;
 }
 
 /**

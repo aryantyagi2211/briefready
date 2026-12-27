@@ -1283,6 +1283,7 @@ function renderReport(brief) {
   const confirmed = brief.confirmed || [];
   $('badge-confirmed').textContent = `Confirmed (${confirmed.length})`;
   const confList = $('list-confirmed');
+  confList.className = 'bucket-list confirmed-list';
   confList.textContent = '';
   if (confirmed.length === 0) {
     const li = document.createElement('li');
@@ -1292,15 +1293,30 @@ function renderReport(brief) {
   } else {
     for (const item of confirmed) {
       const li = document.createElement('li');
-      li.className = 'bucket-item';
-      const main = document.createElement('span');
-      main.textContent = `• ${item.label || ''}`;
-      li.appendChild(main);
+      li.className = 'confirmed-subcard';
+
+      const titleRow = document.createElement('div');
+      titleRow.className = 'confirmed-title-row';
+
+      const check = document.createElement('span');
+      check.className = 'confirmed-check';
+      check.setAttribute('aria-hidden', 'true');
+      check.appendChild(
+        createSvgIcon([{ tag: 'path', attrs: { d: 'M5 12.5 9.5 17 19 7' } }])
+      );
+
+      const title = document.createElement('span');
+      title.className = 'confirmed-title';
+      title.textContent = item.label || '';
+
+      titleRow.append(check, title);
+      li.appendChild(titleRow);
+
       if (item.quote && item.quote.text) {
-        const q = document.createElement('span');
+        const q = document.createElement('p');
         q.className = item.quote.verified
-          ? 'bucket-quote'
-          : 'bucket-quote bucket-quote-unverified';
+          ? 'confirmed-quote'
+          : 'confirmed-quote confirmed-quote-unverified';
         q.textContent = `“${item.quote.text}”`;
         li.appendChild(q);
       }
@@ -1845,6 +1861,21 @@ function buildBriefSummaryText(brief) {
   return sections.join('\n\n').slice(0, 4000);
 }
 
+function formatDraftReplyText(rawText) {
+  let out = String(rawText || '').replace(/\r\n/g, '\n').trim();
+  if (!out) return '';
+  if (/\(\s*1\s*\)\s+/.test(out) && /\(\s*2\s*\)\s+/.test(out)) {
+    out = out.replace(/:\s*\(\s*1\s*\)\s+/, ':\n\n1. ');
+    out = out.replace(/\s*\(\s*(\d+)\s*\)\s+/g, (_match, num, offset) =>
+      offset === 0 ? `${num}. ` : `\n${num}. `
+    );
+  } else if (/\s+1\.\s+/.test(out) && /\s+2\.\s+/.test(out) && !out.includes('\n1. ')) {
+    out = out.replace(/:\s+1\.\s+/, ':\n\n1. ');
+    out = out.replace(/\s+(\d+)\.\s+/g, (_match, num) => `\n${num}. `);
+  }
+  return out.replace(/\n{3,}/g, '\n\n').trim();
+}
+
 function renderCopilotStream() {
   const stream = $('copilot-stream');
   stream.textContent = '';
@@ -1949,6 +1980,7 @@ function renderCopilotStream() {
     card.appendChild(ul);
 
     if (msg.suggestedReply) {
+      const formattedReply = formatDraftReplyText(msg.suggestedReply);
       const draftBox = document.createElement('div');
       draftBox.className = 'draft-box';
 
@@ -1959,12 +1991,12 @@ function renderCopilotStream() {
       lbl.textContent = 'Draft Reply for Client';
       const langPill = document.createElement('span');
       langPill.className = 'lang-pill';
-      langPill.textContent = isHinglishText(msg.suggestedReply) ? 'Hinglish' : 'EN';
+      langPill.textContent = isHinglishText(formattedReply) ? 'Hinglish' : 'EN';
       draftHead.append(lbl, langPill);
 
       const draftText = document.createElement('p');
       draftText.className = 'draft-text';
-      draftText.textContent = msg.suggestedReply;
+      draftText.textContent = formattedReply;
 
       const actions = document.createElement('div');
       actions.className = 'grid-2';
@@ -1977,7 +2009,7 @@ function renderCopilotStream() {
       insLbl.textContent = 'Insert into Chat';
       insertBtn.appendChild(insLbl);
       insertBtn.addEventListener('click', () => {
-        void insertIntoActiveChat(msg.suggestedReply);
+        void insertIntoActiveChat(formattedReply);
       });
 
       const copyBtn = document.createElement('button');
@@ -1988,7 +2020,7 @@ function renderCopilotStream() {
       copyLbl.textContent = 'Copy';
       copyBtn.appendChild(copyLbl);
       copyBtn.addEventListener('click', () => {
-        void copyText(msg.suggestedReply);
+        void copyText(formattedReply);
       });
 
       actions.append(insertBtn, copyBtn);
@@ -2058,7 +2090,7 @@ async function askCopilot(presetQuestion) {
       return;
     }
 
-    const suggestedReply = String(body.suggestedReply || '').trim();
+    const suggestedReply = formatDraftReplyText(String(body.suggestedReply || '').trim());
     state.copilotMessages.push({
       role: 'assistant',
       question,

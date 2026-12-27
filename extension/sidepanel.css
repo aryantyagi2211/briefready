@@ -1129,6 +1129,69 @@ select:focus {
   color: var(--missing-ink);
 }
 
+.confirmed-list {
+  gap: 8px;
+}
+
+.confirmed-subcard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: #f3fbf6;
+  border: 1px solid #c6ead3;
+  border-left: 3px solid #16a34a;
+  border-radius: 10px;
+  padding: 9px 11px;
+  overflow-wrap: anywhere;
+}
+
+.confirmed-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+}
+
+.confirmed-check {
+  width: 15px;
+  height: 15px;
+  margin-top: 1px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #15803d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.confirmed-check svg {
+  width: 10px;
+  height: 10px;
+}
+
+.confirmed-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1e2421;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.confirmed-quote {
+  margin: 0;
+  padding-left: 22px;
+  font-family: inherit;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #4b554e;
+  overflow-wrap: anywhere;
+}
+
+.confirmed-quote-unverified {
+  color: var(--missing-ink);
+}
+
 .tag-wrap {
   display: flex;
   flex-wrap: wrap;
@@ -1429,6 +1492,7 @@ select:focus {
 }
 
 .draft-box {
+  margin-top: 10px;
   background: var(--surface-bright);
   border: 1px solid var(--outline-strong);
   border-radius: 7px;
@@ -1458,7 +1522,8 @@ select:focus {
 .draft-text {
   margin: 0;
   font-size: 12.5px;
-  line-height: 1.4;
+  line-height: 1.5;
+  white-space: pre-line;
   color: var(--ink-soft);
   overflow-wrap: anywhere;
 }
