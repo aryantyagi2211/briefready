@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
+  BookOpen,
   Download,
   FileJson,
   Link2,
@@ -71,8 +73,17 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <MyBriefsDrawer />
+            <Link
+              href="/guide"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="paper-sheet-shadow-sm paper-strip inline-flex min-h-11 items-center gap-1.5 bg-[#fbf8f1] px-3.5 py-2 text-xs font-semibold text-[#1e1914] transition hover:bg-white sm:min-h-10"
+            >
+              <BookOpen className="h-3.5 w-3.5 text-[#ff6b1a]" />
+              Guide
+            </Link>
             <span className="paper-sheet-shadow-sm rotate-1">
               <span className="paper-strip inline-flex items-center gap-1.5 bg-emerald-100 px-3 py-1.5 text-xs font-semibold text-emerald-900">
                 <ShieldCheck className="h-4 w-4" />
@@ -106,6 +117,15 @@ export default function HomePage() {
 
             <div className="flex flex-wrap items-center gap-2">
               <MyBriefsDrawer />
+              <Link
+                href="/guide"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-[#d6cbb8] bg-white px-3 py-2 text-xs font-medium text-[#1e1914] transition hover:bg-[#f3ece0] sm:min-h-10"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-[#ff6b1a]" />
+                Guide
+              </Link>
               <button
                 type="button"
                 onClick={resetWorkspace}

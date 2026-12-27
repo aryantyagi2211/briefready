@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
   AlertCircle,
+  BookOpen,
   Check,
   CheckCircle2,
   Clock,
@@ -467,6 +468,15 @@ function SavedBriefPageInner() {
             <MyBriefsDrawer
               onWorkspaceStatus={handleWorkspaceStatus}
             />
+            <Link
+              href="/guide"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-[#d6cbb8] bg-white px-3 py-2 text-xs font-medium text-[#1e1914] transition hover:bg-[#f3ece0] sm:min-h-10"
+            >
+              <BookOpen className="h-3.5 w-3.5 text-[#ff6b1a]" />
+              Guide
+            </Link>
             {session && (
               <div className="flex flex-wrap items-center gap-2">
               {session.clientConfirmedAt ? (
@@ -543,7 +553,7 @@ function SavedBriefPageInner() {
           <div className="agreed-brief-layout grid items-start gap-6 lg:grid-cols-12">
             <div
               ref={leftStackRef}
-              className="paper-sticky-stack scrollbar-hidden space-y-5 lg:sticky lg:top-6 lg:col-span-5 lg:self-start lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto print:static print:max-h-none print:overflow-visible"
+              className="paper-sticky-stack space-y-5 lg:sticky lg:top-6 lg:col-span-5 lg:self-start print:static"
             >
               <SourceRequestPanel
                 brief={session.brief}
@@ -603,75 +613,6 @@ function SavedBriefPageInner() {
                 showQuestions={false}
                 compactActions
               />
-              <section
-                aria-label="Saved brief actions"
-                className="paper-sheet space-y-3 p-4"
-              >
-                <h2 className="font-[family-name:var(--font-display)] text-xl text-[#1e1914]">
-                  Saved Brief
-                </h2>
-                <button
-                  type="button"
-                  disabled={isSaving}
-                  onClick={handleSave}
-                  className="paper-btn-orange paper-strip inline-flex w-full items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold disabled:opacity-50"
-                >
-                  {isSaving ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Save className="h-4 w-4" />
-                  )}
-                  Save Changes
-                </button>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-[#8c7f6a] bg-white px-3.5 py-2 text-sm font-semibold text-[#1e1914] transition hover:bg-[#f3ece0]"
-                >
-                  <Download className="h-4 w-4" />
-                  Save as PDF
-                </button>
-                {saveMessage && (
-                  <span
-                    role="status"
-                    className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700"
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                    {saveMessage}
-                  </span>
-                )}
-                {error && session && (
-                  <p role="alert" className="text-xs font-medium text-rose-700">
-                    {error}
-                  </p>
-                )}
-                <div className="flex flex-wrap items-center gap-2 border-t border-[#e5dccd] pt-3">
-                  {confirmDelete && (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDelete(false)}
-                      className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                      Cancel
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    disabled={isDeleting}
-                    onClick={handleDelete}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
-                  >
-                    {isDeleting ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Trash2 className="h-3.5 w-3.5" />
-                    )}
-                    {confirmDelete
-                      ? 'Confirm Delete Forever'
-                      : 'Delete Saved Data'}
-                  </button>
-                </div>
-              </section>
             </div>
 
             <div className="agreed-brief-content min-w-0 space-y-5 lg:col-span-7">
@@ -684,101 +625,9 @@ function SavedBriefPageInner() {
                   {refreshToast}
                 </div>
               )}
-            {/* Prominent blue-50 Share & Edit Links card */}
-            <section
-              aria-label="Share and edit links"
-              className="relative paper-sheet-shadow"
-            >
-              <span aria-hidden="true" className="paper-tape absolute -top-2 left-8 z-10 h-4 w-20 -rotate-2" />
-              <div className="paper-sheet space-y-3 bg-[#f3ece0] p-5">
-              <h2 className="font-[family-name:var(--font-display)] text-2xl text-[#1e1914]">
-                Share &amp; Edit Links
-              </h2>
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-800">
-                    Shareable Client Link{' '}
-                    <span className="font-normal text-slate-600">
-                      (Safe to send — no login, contact details hidden)
-                    </span>
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      readOnly
-                      value={`${origin}${clientPath}`}
-                      className="min-w-0 flex-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-800"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => copyLink('client', clientPath)}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
-                    >
-                      {copiedLink === 'client' ? (
-                        <>
-                          <Check className="h-3.5 w-3.5 text-emerald-600" />
-                          Copied!
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3.5 w-3.5" />
-                          Copy
-                        </>
-                      )}
-                    </button>
-                    <Link
-                      href={clientPath}
-                      aria-label="Open client answer link"
-                      className="inline-flex shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-white p-1.5 text-blue-700 transition hover:bg-blue-100"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </Link>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-800">
-                    Private Edit Link{' '}
-                    <span className="font-normal text-slate-600">
-                      (Keep this private — full editing &amp; Delete Data)
-                    </span>
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      readOnly
-                      value={`${origin}${editPath}`}
-                      className="min-w-0 flex-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-800"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => copyLink('edit', editPath)}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
-                    >
-                      {copiedLink === 'edit' ? (
-                        <>
-                          <Check className="h-3.5 w-3.5 text-emerald-600" />
-                          Copied!
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3.5 w-3.5" />
-                          Copy
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </div>
-              <p className="font-mono text-xs text-[#574e42]">
-                Last updated: {new Date(session.updatedAt).toLocaleString()} ·
-                Expires: {new Date(session.expiresAt).toLocaleDateString()}
-              </p>
-              </div>
-            </section>
 
             <ReadinessBar brief={session.brief} />
-            <WorkspaceTabs value={activeTab} onChange={setActiveTab} />
+            <WorkspaceTabs value={activeTab} onChange={setActiveTab} showSavedTab />
 
             {/* Full editable brief workspace */}
             {activeTab === 'review' && (
@@ -991,8 +840,7 @@ function SavedBriefPageInner() {
                 />
               </div>
             )}
-
-            {changeOrders.length > 0 && (() => {
+            {activeTab === 'saved' && (() => {
               const approvedOrders = changeOrders.filter((o) => o.status === 'approved');
               const pendingOrders = changeOrders.filter((o) => o.status === 'pending');
               const approvedTotalsByCurrency = new Map<'INR' | 'USD', number>();
@@ -1014,113 +862,314 @@ function SavedBriefPageInner() {
               );
 
               return (
-              <section
-                aria-label="Change Orders"
-                className="paper-sheet paper-sheet-shadow-sm space-y-3 p-5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-[family-name:var(--font-display)] text-2xl text-[#1e1914]">
-                    Change-Order Approval Requests
-                  </h2>
-                  <span className="rounded-full bg-[#f3ece0] px-2.5 py-0.5 font-mono text-xs font-semibold text-[#574e42]">
-                    {changeOrders.length}
-                  </span>
-                </div>
-                <dl className="grid grid-cols-2 gap-2 rounded-md border border-[#d6cbb8] bg-[#fbf8f1] p-3 text-xs sm:grid-cols-4">
-                  <div>
-                    <dt className="text-[#574e42]">Approved</dt>
-                    <dd className="mt-0.5 font-mono font-bold text-emerald-800">
-                      {approvedOrders.length}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-[#574e42]">Pending</dt>
-                    <dd className="mt-0.5 font-mono font-bold text-amber-900">
-                      {pendingOrders.length}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-[#574e42]">Approved Total</dt>
-                    <dd className="mt-0.5 font-mono font-bold text-[#1e1914]">
-                      {approvedTotalText}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-[#574e42]">Approved Shift</dt>
-                    <dd className="mt-0.5 font-mono font-bold text-[#1e1914]">
-                      {approvedShiftDays > 0 ? `+${approvedShiftDays} days` : '0 days'}
-                    </dd>
-                  </div>
-                </dl>
-                <ul className="space-y-2.5">
-                  {changeOrders.map((order) => (
-                    <li
-                      key={order.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-[#f3ece0] p-3.5 text-xs"
-                    >
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-[#1e1914]">
-                            {order.title}
-                          </span>
-                          <span
-                            className={`rounded-full px-2 py-0.5 font-semibold ${
-                              order.status === 'approved'
-                                ? 'bg-emerald-100 text-emerald-900'
-                                : order.status === 'declined'
-                                  ? 'bg-rose-100 text-rose-900'
-                                  : 'bg-amber-100 text-amber-950'
-                            }`}
-                          >
-                            {order.status === 'approved'
-                              ? 'Approved Change Order'
-                              : order.status === 'declined'
-                                ? 'Declined'
-                                : 'Pending Client Approval'}
-                          </span>
-                        </div>
-                        <p className="font-mono text-[#574e42]">
-                          {formatCurrency(order.total, order.currency)}
-                          {order.deliveryShiftDays > 0
-                            ? ` · +${order.deliveryShiftDays}d shift`
-                            : ' · No shift'}
-                        </p>
-                        {order.clientNote && (
-                          <p className="text-[#1e1914]">
-                            Client note: “{order.clientNote}”
-                          </p>
+                <div
+                  role="tabpanel"
+                  id="workspace-panel-saved"
+                  aria-labelledby="workspace-tab-saved"
+                  className="space-y-5 pt-3"
+                >
+                  {/* Save & PDF Actions */}
+                  <section
+                    aria-label="Saved brief actions"
+                    className="paper-sheet paper-sheet-shadow-sm space-y-3 p-5"
+                  >
+                    <h2 className="font-[family-name:var(--font-display)] text-2xl text-[#1e1914]">
+                      Saved Brief Controls
+                    </h2>
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <button
+                        type="button"
+                        disabled={isSaving}
+                        onClick={handleSave}
+                        className="paper-btn-orange paper-strip inline-flex min-h-11 w-full items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold disabled:opacity-50"
+                      >
+                        {isSaving ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Save className="h-4 w-4" />
                         )}
+                        Save Changes
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => window.print()}
+                        className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-md border border-[#8c7f6a] bg-white px-3.5 py-2 text-sm font-semibold text-[#1e1914] transition hover:bg-[#f3ece0]"
+                      >
+                        <Download className="h-4 w-4" />
+                        Save as PDF
+                      </button>
+                    </div>
+                    {saveMessage && (
+                      <span
+                        role="status"
+                        className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        {saveMessage}
+                      </span>
+                    )}
+                    {error && session && (
+                      <p role="alert" className="text-xs font-medium text-rose-700">
+                        {error}
+                      </p>
+                    )}
+                  </section>
+
+                  {/* Shareable Client Link & Private Edit Link */}
+                  <section
+                    aria-label="Share and edit links"
+                    className="relative paper-sheet-shadow-sm"
+                  >
+                    <span aria-hidden="true" className="paper-tape absolute -top-2 left-8 z-10 h-4 w-20 -rotate-2" />
+                    <div className="paper-sheet space-y-3 bg-[#f3ece0] p-5">
+                      <h2 className="font-[family-name:var(--font-display)] text-2xl text-[#1e1914]">
+                        Share &amp; Edit Links
+                      </h2>
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-semibold text-slate-800">
+                            Shareable Client Link{' '}
+                            <span className="font-normal text-slate-600">
+                              (Safe to send — no login, contact details hidden)
+                            </span>
+                          </label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              readOnly
+                              value={`${origin}${clientPath}`}
+                              className="min-w-0 flex-1 rounded-lg border border-blue-200 bg-white px-2.5 py-2 font-mono text-xs text-slate-800"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => copyLink('client', clientPath)}
+                              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                            >
+                              {copiedLink === 'client' ? (
+                                <>
+                                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                  Copied!
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3.5 w-3.5" />
+                                  Copy
+                                </>
+                              )}
+                            </button>
+                            <Link
+                              href={clientPath}
+                              aria-label="Open client answer link"
+                              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-white p-2 text-blue-700 transition hover:bg-blue-100"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </Link>
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-semibold text-slate-800">
+                            Private Edit Link{' '}
+                            <span className="font-normal text-slate-600">
+                              (Keep this private — full editing &amp; Delete Data)
+                            </span>
+                          </label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              readOnly
+                              value={`${origin}${editPath}`}
+                              className="min-w-0 flex-1 rounded-lg border border-blue-200 bg-white px-2.5 py-2 font-mono text-xs text-slate-800"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => copyLink('edit', editPath)}
+                              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                            >
+                              {copiedLink === 'edit' ? (
+                                <>
+                                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                  Copied!
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3.5 w-3.5" />
+                                  Copy
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <p className="font-mono text-xs text-[#574e42]">
+                        Last updated: {new Date(session.updatedAt).toLocaleString()} ·
+                        Expires: {new Date(session.expiresAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </section>
+
+                  {/* Change-Order Approval Requests + Impact Strip */}
+                  <section
+                    aria-label="Change Orders"
+                    className="paper-sheet paper-sheet-shadow-sm space-y-3 p-5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="font-[family-name:var(--font-display)] text-2xl text-[#1e1914]">
+                        Change-Order Approval Requests
+                      </h2>
+                      <span className="rounded-full bg-[#f3ece0] px-2.5 py-0.5 font-mono text-xs font-semibold text-[#574e42]">
+                        {changeOrders.length}
+                      </span>
+                    </div>
+                    <dl className="grid grid-cols-2 gap-2 rounded-md border border-[#d6cbb8] bg-[#fbf8f1] p-3 text-xs sm:grid-cols-4">
+                      <div>
+                        <dt className="text-[#574e42]">Approved</dt>
+                        <dd className="mt-0.5 font-mono font-bold text-emerald-800">
+                          {approvedOrders.length}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-[#574e42]">Pending</dt>
+                        <dd className="mt-0.5 font-mono font-bold text-amber-900">
+                          {pendingOrders.length}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-[#574e42]">Approved Total</dt>
+                        <dd className="mt-0.5 font-mono font-bold text-[#1e1914]">
+                          {approvedTotalText}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-[#574e42]">Approved Shift</dt>
+                        <dd className="mt-0.5 font-mono font-bold text-[#1e1914]">
+                          {approvedShiftDays > 0 ? `+${approvedShiftDays} days` : '0 days'}
+                        </dd>
+                      </div>
+                    </dl>
+                    {changeOrders.length === 0 ? (
+                      <p className="rounded-md border border-dashed border-[#d6cbb8] bg-[#fbf8f1] p-3.5 text-xs text-[#574e42]">
+                        No change orders yet. Check a client follow-up in the{' '}
                         <button
                           type="button"
-                          onClick={() =>
-                            void copyLink(`co-${order.id}`, `/co/${order.approvalToken}`)
-                          }
-                          className="inline-flex min-h-11 items-center gap-1 rounded-md border border-[#d6cbb8] bg-white px-2.5 py-1.5 font-semibold text-[#1e1914] hover:bg-[#fbf8f1]"
+                          onClick={() => setActiveTab('scope')}
+                          className="font-semibold text-[#ff6b1a] underline-offset-2 hover:underline"
                         >
-                          {copiedLink === `co-${order.id}` ? (
-                            <>
-                              <Check className="h-3.5 w-3.5 text-emerald-600" /> Copied
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3.5 w-3.5" /> Copy link
-                            </>
-                          )}
+                          Scope Guard
+                        </button>{' '}
+                        tab to create one.
+                      </p>
+                    ) : (
+                      <ul className="space-y-2.5">
+                        {changeOrders.map((order) => (
+                          <li
+                            key={order.id}
+                            className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-[#f3ece0] p-3.5 text-xs"
+                          >
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-semibold text-[#1e1914]">
+                                  {order.title}
+                                </span>
+                                <span
+                                  className={`rounded-full px-2 py-0.5 font-semibold ${
+                                    order.status === 'approved'
+                                      ? 'bg-emerald-100 text-emerald-900'
+                                      : order.status === 'declined'
+                                        ? 'bg-rose-100 text-rose-900'
+                                        : 'bg-amber-100 text-amber-950'
+                                  }`}
+                                >
+                                  {order.status === 'approved'
+                                    ? 'Approved Change Order'
+                                    : order.status === 'declined'
+                                      ? 'Declined'
+                                      : 'Pending Client Approval'}
+                                </span>
+                              </div>
+                              <p className="font-mono text-[#574e42]">
+                                {formatCurrency(order.total, order.currency)}
+                                {order.deliveryShiftDays > 0
+                                  ? ` · +${order.deliveryShiftDays}d shift`
+                                  : ' · No shift'}
+                              </p>
+                              {order.clientNote && (
+                                <p className="text-[#1e1914]">
+                                  Client note: “{order.clientNote}”
+                                </p>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void copyLink(`co-${order.id}`, `/co/${order.approvalToken}`)
+                                }
+                                className="inline-flex min-h-11 items-center gap-1 rounded-md border border-[#d6cbb8] bg-white px-2.5 py-1.5 font-semibold text-[#1e1914] hover:bg-[#fbf8f1]"
+                              >
+                                {copiedLink === `co-${order.id}` ? (
+                                  <>
+                                    <Check className="h-3.5 w-3.5 text-emerald-600" /> Copied
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="h-3.5 w-3.5" /> Copy link
+                                  </>
+                                )}
+                              </button>
+                              <Link
+                                href={`/co/${order.approvalToken}`}
+                                aria-label="Open change order approval link"
+                                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-[#d6cbb8] bg-white p-2 text-[#1e1914] hover:bg-[#fbf8f1]"
+                              >
+                                <ExternalLink className="h-3.5 w-3.5" />
+                              </Link>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+
+                  {/* Delete Saved Data */}
+                  <section
+                    aria-label="Delete saved data"
+                    className="paper-sheet paper-sheet-shadow-sm space-y-3 border border-rose-200 p-5"
+                  >
+                    <h2 className="text-sm font-semibold text-rose-900">
+                      Danger Zone
+                    </h2>
+                    <p className="text-xs text-[#574e42]">
+                      Deleting removes this saved brief, its client reply link, and all linked change orders right away.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {confirmDelete && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDelete(false)}
+                          className="min-h-11 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          Cancel
                         </button>
-                        <Link
-                          href={`/co/${order.approvalToken}`}
-                          aria-label="Open change order approval link"
-                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-[#d6cbb8] bg-white p-2 text-[#1e1914] hover:bg-[#fbf8f1]"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </Link>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </section>
+                      )}
+                      <button
+                        type="button"
+                        disabled={isDeleting}
+                        onClick={handleDelete}
+                        className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+                      >
+                        {isDeleting ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" />
+                        )}
+                        {confirmDelete
+                          ? 'Confirm Delete Forever'
+                          : 'Delete Saved Data'}
+                      </button>
+                    </div>
+                  </section>
+                </div>
               );
             })()}
             </div>
@@ -1196,6 +1245,47 @@ function SavedBriefPageInner() {
               </ul>
             </section>
           </div>
+          <section className="mt-6">
+            <h2 className="text-xl font-semibold">Client questions</h2>
+            <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
+              {[...session.brief.questions]
+                .sort((a, b) => a.priority - b.priority)
+                .map((q) => (
+                  <li key={q.id}>
+                    [P{q.priority}] {q.question}
+                  </li>
+                ))}
+              {session.brief.questions.length === 0 && <li>No open questions</li>}
+            </ol>
+          </section>
+          {changeOrders.length > 0 && (
+            <section className="mt-6">
+              <h2 className="text-xl font-semibold">Change-Order Approval Requests</h2>
+              <ul className="mt-2 space-y-2 text-sm">
+                {changeOrders.map((order) => (
+                  <li key={order.id} className="border-b border-gray-200 pb-2">
+                    <p className="font-semibold">
+                      {order.title} —{' '}
+                      {order.status === 'approved'
+                        ? 'Approved Change Order'
+                        : order.status === 'declined'
+                          ? 'Declined'
+                          : 'Pending Client Approval'}
+                    </p>
+                    <p className="text-xs">
+                      {formatCurrency(order.total, order.currency)}
+                      {order.deliveryShiftDays > 0
+                        ? ` · +${order.deliveryShiftDays} day${order.deliveryShiftDays === 1 ? '' : 's'} shift`
+                        : ' · No delivery shift'}
+                    </p>
+                    {order.clientNote && (
+                      <p className="text-xs italic">Client note: “{order.clientNote}”</p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <footer className="mt-8 border-t border-gray-300 pt-3 text-xs">
             BriefReady creates a working project record, not a legal contract. Every unknown is marked “To be confirmed”.
           </footer>
