@@ -38,7 +38,7 @@ BriefReady turns messy English and Hinglish client conversations (text or short 
 
 ### Round 3 Improvements
 1. **Chrome Side-Panel Extension (`extension/`):** Zero-build Manifest V3 vanilla HTML/CSS/JS side panel for **WhatsApp Web**, **Gmail**, and **LinkedIn Messaging** with on-demand **Read Active Chat**, opt-in **Live Watch (15s)**, extra-ask cue detection, **My Briefs** sync badge (never stores raw PIN locally), one-click **Create Agreed Brief**, and a **Co-Pilot Tab** powered by `POST /api/assistant` (quick chips, human-in-the-loop **Insert** + **Copy** — never auto-sends).
-2. **EN/Hinglish Voice-Note Intake (`/api/transcribe`) & Live Call Mode:** Upload (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.webm`, `.mp4`, max **8 MB / 3 min**) or record in browser (`MediaRecorder`) with verbatim Gemini transcription (`v1beta`, 30s timeout), timestamped segments, immediate PII masking, and clickable **`▶ 0:14`** seek pills in `BriefBuckets`. Also includes consent-first **Live Call Mode** (`en-IN`/`hi-IN` Web Speech API, real-time PII masking, and Top 3 "Ask Next" questions).
+2. **EN/Hinglish Voice Note (`/api/transcribe`) — 2 Modes (Upload Audio + Live Call):** Upload saved voice notes/call recordings (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.webm`, `.mp4`, max **8 MB / 3 min**) or use **Live Call** with either **Microphone (Speakerphone)** (`en-IN`/`hi-IN` Web Speech API, live Top 3 "Ask Next" questions) or **Any Call Tab Audio** (Meet, Zoom, Teams, WhatsApp Web — mixes tab audio + mic into local proof recording with download, discards video immediately, never stores raw audio on server). Supports optional speaker labels, immediate PII masking, and clickable **`▶ 0:14`** seek pills in `BriefBuckets`.
 3. **Change-Order Effort/Price Estimator (`/co/[token]`):** Create itemized change orders from Scope Guard `out_of_scope`/`unclear` asks with deterministic **INR (₹) / USD ($)** + tax/GST arithmetic, delivery shift (`+N days`), WhatsApp share text, separate 128-bit `approvalToken`, public zero-login **Approve / Decline** page (with **Save as PDF** and strictly omitting `editId`, `ownerHandleHash`, and raw PII), live **Change-Order Impact Strip** + status list on `/b/[editId]`, and cascade delete when the parent brief is deleted.
 
 ---
@@ -164,7 +164,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-### 4. Run all verification checks (8 test suites · 63 checks)
+### 4. Run all verification checks (8 test suites · 65 checks)
 
 ```bash
 npx tsx src/lib/__tests__/verify.ts

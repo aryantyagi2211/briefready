@@ -180,6 +180,49 @@ function main(): void {
     );
   });
 
+  check('optional speaker field stays backward-compatible and masks PII across speaker-labeled segments', () => {
+    const withoutSpeaker = VoiceSegmentSchema.safeParse({
+      id: 'seg-legacy',
+      startSec: 2,
+      endSec: 5,
+      text: 'Legacy payload without speaker label',
+    });
+    assert.ok(withoutSpeaker.success);
+    assert.equal(withoutSpeaker.data.speaker, undefined);
+
+    const withSpeaker = VoiceSegmentSchema.safeParse({
+      id: 'seg-spk',
+      startSec: 5,
+      endSec: 11,
+      speaker: 'Speaker 1',
+      text: 'Can we launch next month?',
+    });
+    assert.ok(withSpeaker.success);
+    assert.equal(withSpeaker.data.speaker, 'Speaker 1');
+
+    const rawPhone = '9876543210';
+    const rawEmail = 'client@branddemo.in';
+    const masked = maskVoiceTranscript({
+      language: 'hinglish',
+      segments: [
+        { startSec: 0, endSec: 6, speaker: 'Speaker 1', text: `Hi, mera number ${rawPhone} hai.` },
+        { startSec: 6, endSec: 12, speaker: 'Speaker 2', text: `Sure, main quote ${rawEmail} pe bhejta hoon.` },
+        { startSec: 12, endSec: 16, text: 'No speaker label on this segment.' },
+      ],
+      fullTranscript: `Hi, mera number ${rawPhone} hai. Sure, main quote ${rawEmail} pe bhejta hoon.`,
+    });
+
+    assert.equal(masked.segments[0].speaker, 'Speaker 1');
+    assert.equal(masked.segments[1].speaker, 'Speaker 2');
+    assert.equal(masked.segments[2].speaker, undefined);
+    assert.ok(!masked.segments[0].text.includes(rawPhone));
+    assert.ok(!masked.segments[1].text.includes(rawEmail));
+    assert.ok(masked.segments[0].text.includes('[PHONE_1]'));
+    assert.ok(masked.segments[1].text.includes('[EMAIL_1]'));
+    assert.equal(masked.piiCounts.phones, 1);
+    assert.equal(masked.piiCounts.emails, 1);
+  });
+
   console.log(`\nALL ${passed} VOICE NOTE CHECKS PASSED!`);
 }
 

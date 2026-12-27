@@ -25,6 +25,7 @@ export const VoiceSegmentSchema = z
     id: z.string().min(1),
     startSec: z.number().finite().min(0),
     endSec: z.number().finite().min(0),
+    speaker: z.string().trim().min(1).max(60).optional(),
     text: z.string().trim().min(1),
   })
   .refine((seg) => seg.endSec >= seg.startSec, {
@@ -39,6 +40,7 @@ export const TranscribeProposalSchema = z.object({
       z.object({
         startSec: z.number().finite().min(0),
         endSec: z.number().finite().min(0),
+        speaker: z.string().trim().min(1).max(60).optional(),
         text: z.string().trim().min(1),
       })
     )
@@ -328,10 +330,12 @@ export function maskVoiceTranscript(raw: TranscribeProposal): {
   const segments: VoiceSegment[] = raw.segments.map((seg, idx) => {
     const safeStart = Math.max(0, seg.startSec);
     const safeEnd = Math.max(safeStart, seg.endSec);
+    const cleanSpeaker = seg.speaker?.trim();
     return VoiceSegmentSchema.parse({
       id: `seg-${idx + 1}`,
       startSec: safeStart,
       endSec: safeEnd,
+      ...(cleanSpeaker ? { speaker: maskPII(cleanSpeaker).maskedText } : {}),
       text: (maskedLines[idx] ?? maskPII(seg.text).maskedText).trim(),
     });
   });

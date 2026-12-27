@@ -11,10 +11,11 @@ import {
 const TRANSCRIBE_TIMEOUT_MS = 30_000;
 
 const TRANSCRIBE_SYSTEM_INSTRUCTION = [
-  'You are BriefReady Audio Transcriber for short freelancer client voice notes (English, Hindi, or Hinglish).',
+  'You are BriefReady Audio Transcriber for short freelancer client voice notes and call recordings (English, Hindi, or Hinglish).',
   'Rules:',
   '- Transcribe speech verbatim in the original wording and script mix (keep Hinglish words in Latin script like "bhai", "jaldi", "achha", "dekh lenge" — do NOT translate Hinglish into formal English).',
   '- Split the transcript into chronological timestamped segments with accurate `startSec` and `endSec` (numbers in seconds, `endSec >= startSec`).',
+  '- When two or more distinct voices speak, include the optional `speaker` field labeled consistently as "Speaker 1", "Speaker 2", etc. Only use "Client" or "Freelancer" if the conversation context makes roles completely unambiguous — never guess.',
   '- Keep phone numbers, email addresses, and UPI IDs verbatim in the segment text so downstream code can mask them safely.',
   '- Choose `language` from: "en", "hi", "hinglish", "mixed".',
   '- Set `fullTranscript` to the combined verbatim transcript.',
@@ -35,6 +36,7 @@ const TRANSCRIBE_JSON_SCHEMA: Record<string, unknown> = {
         properties: {
           startSec: { type: 'number' },
           endSec: { type: 'number' },
+          speaker: { type: 'string' },
           text: { type: 'string' },
         },
         required: ['startSec', 'endSec', 'text'],
@@ -134,7 +136,7 @@ export async function POST(req: Request): Promise<Response> {
           role: 'user',
           parts: [
             {
-              text: 'Transcribe this short client voice note verbatim with timestamped segments. Preserve Hinglish words exactly as spoken.',
+              text: 'Transcribe this short client voice note or call recording verbatim with timestamped segments. Label distinct voices consistently when multiple speakers are present, and preserve Hinglish words exactly as spoken.',
             },
             {
               inlineData: {
