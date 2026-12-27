@@ -122,7 +122,7 @@ export function QuestionsAndExportBar({
       onExportJson();
       setDownloadedLabel('Downloaded brief.json');
     }
-    window.setTimeout(() => setDownloadedLabel(null), 3000);
+    window.setTimeout(() => setDownloadedLabel(null), 3500);
   };
 
   const origin = typeof window !== 'undefined' ? window.location.origin : '';

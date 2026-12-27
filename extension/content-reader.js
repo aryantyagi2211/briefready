@@ -4,30 +4,124 @@
 // NEVER sends messages automatically.
 
 (() => {
+  const UI_NOISE_PATTERNS = [
+    /^\d{1,2}:\d{2}(?:\s?[ap]m)?$/i,
+    /^\d{1,2}\s?(?:am|pm)$/i,
+    /^(?:today|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday)$/i,
+    /^\d+\s+unread\s+messages?$/i,
+    /^\d{1,3}$/,
+    /^(?:edited|read|delivered|sent|seen|forwarded|react|reply|like|love|laugh|wow|sad|angry|more options|send a reaction|click to view)$/i,
+    /^(?:messages and calls are end-to-end encrypted.*)$/i,
+  ];
+
   function cleanText(raw) {
     return String(raw || '')
-      .replace(/\u200b/g, '')
+      .replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '')
       .replace(/\r\n/g, '\n')
+      .replace(/[ \t]+\n/g, '\n')
       .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
+  function isNoiseLine(line) {
+    const trimmed = cleanText(line);
+    if (!trimmed) return true;
+    return UI_NOISE_PATTERNS.some((pattern) => pattern.test(trimmed));
+  }
+
+  function stripNoiseLines(raw) {
+    return cleanText(raw)
+      .split('\n')
+      .map((line) => cleanText(line))
+      .filter((line) => !isNoiseLine(line))
+      .join('\n')
       .trim();
   }
 
   function extractSelectedText() {
     const sel = window.getSelection();
-    const text = sel ? cleanText(sel.toString()) : '';
+    const text = sel ? stripNoiseLines(sel.toString()) : '';
     return text.length >= 5 ? text : '';
   }
 
+  function parsePrePlainSender(prePlain) {
+    // WhatsApp format: "[10:21 AM, 12/27/2026] Ramesh: "
+    const match = String(prePlain || '').match(/\]\s*([^:]{1,60}):\s*$/);
+    return match ? cleanText(match[1]) : '';
+  }
+
   function readWhatsApp() {
-    const selectors = [
+    const structuredContainers = Array.from(
+      document.querySelectorAll(
+        'div[data-testid="msg-container"], div.message-in, div.message-out'
+      )
+    );
+    const seenContainers = new Set();
+    const formatted = [];
+
+    for (const node of structuredContainers) {
+      // Avoid double-counting when msg-container sits inside message-in/out
+      const keyNode = node.closest('[data-id]') || node;
+      if (seenContainers.has(keyNode)) continue;
+      seenContainers.add(keyNode);
+
+      const textNodes = Array.from(
+        node.querySelectorAll('.copyable-text span.selectable-text, span.selectable-text')
+      );
+      const bodyParts = textNodes
+        .map((el) => stripNoiseLines(el.innerText || el.textContent))
+        .filter((part) => part.length > 0);
+
+      // Deduplicate nested selectable-text matches
+      const dedupedParts = [];
+      for (const part of bodyParts) {
+        if (!dedupedParts.includes(part)) {
+          dedupedParts.push(part);
+        }
+      }
+      const messageBody = dedupedParts.join(' ').trim();
+      if (!messageBody || isNoiseLine(messageBody)) continue;
+
+      const isOut =
+        node.classList.contains('message-out') ||
+        Boolean(node.closest('.message-out'));
+      const isIn =
+        node.classList.contains('message-in') ||
+        Boolean(node.closest('.message-in'));
+
+      const prePlainEl =
+        node.querySelector('[data-pre-plain-text]') ||
+        (node.hasAttribute('data-pre-plain-text') ? node : null);
+      const sender = prePlainEl
+        ? parsePrePlainSender(prePlainEl.getAttribute('data-pre-plain-text'))
+        : '';
+
+      let prefix = '';
+      if (isOut) {
+        prefix = 'You: ';
+      } else if (isIn) {
+        prefix = sender ? `Client (${sender}): ` : 'Client: ';
+      } else if (sender) {
+        prefix = `${sender}: `;
+      }
+
+      formatted.push(`${prefix}${messageBody}`);
+    }
+
+    if (formatted.length > 0) {
+      return formatted.slice(-25).join('\n');
+    }
+
+    // Fallback flat selectors for DOM shifts
+    const fallbackSelectors = [
       'div[data-testid="msg-container"] .copyable-text span.selectable-text',
       'div.copyable-text span.selectable-text',
       'div[role="row"] span.selectable-text',
     ];
-    for (const selector of selectors) {
+    for (const selector of fallbackSelectors) {
       const nodes = Array.from(document.querySelectorAll(selector));
       const lines = nodes
-        .map((el) => cleanText(el.innerText || el.textContent))
+        .map((el) => stripNoiseLines(el.innerText || el.textContent))
         .filter((line) => line.length > 0);
       if (lines.length > 0) {
         return lines.slice(-25).join('\n');
@@ -36,37 +130,103 @@
     return '';
   }
 
+  function cleanGmailBody(el) {
+    const clone = el.cloneNode(true);
+    // Drop quoted reply history and signatures so old messages aren't duplicated
+    const removable = clone.querySelectorAll(
+      '.gmail_quote, .gmail_signature, .gmail_attr, blockquote.gmail_quote'
+    );
+    removable.forEach((node) => node.remove());
+    return stripNoiseLines(clone.innerText || clone.textContent);
+  }
+
   function readGmail() {
-    const selectors = [
-      'div.a3s.aiL',
-      'div[data-message-id] div.a3s',
-      'div[role="listitem"] .ii.gt',
-    ];
-    for (const selector of selectors) {
-      const nodes = Array.from(document.querySelectorAll(selector));
-      const blocks = nodes
-        .map((el) => cleanText(el.innerText || el.textContent))
-        .filter((block) => block.length > 0);
-      if (blocks.length > 0) {
-        return blocks.slice(-6).join('\n\n---\n\n');
-      }
+    const wrappers = Array.from(
+      document.querySelectorAll('div[data-message-id], div[role="listitem"]')
+    );
+    const messages = [];
+    const seenBodies = new Set();
+
+    for (const wrap of wrappers) {
+      const bodyEl = wrap.querySelector('div.a3s.aiL, div.a3s, .ii.gt');
+      if (!bodyEl) continue;
+      const bodyText = cleanGmailBody(bodyEl);
+      if (!bodyText || seenBodies.has(bodyText)) continue;
+      seenBodies.add(bodyText);
+
+      const senderEl = wrap.querySelector('span.gD, [email]');
+      const senderName = senderEl
+        ? cleanText(senderEl.getAttribute('name') || senderEl.textContent)
+        : '';
+      const prefix = senderName ? `${senderName}: ` : '';
+      messages.push(`${prefix}${bodyText}`);
+    }
+
+    if (messages.length > 0) {
+      return messages.slice(-6).join('\n\n---\n\n');
+    }
+
+    // Fallback flat selector
+    const fallbackNodes = Array.from(
+      document.querySelectorAll('div.a3s.aiL, div[data-message-id] div.a3s, div[role="listitem"] .ii.gt')
+    );
+    const blocks = fallbackNodes
+      .map((el) => cleanGmailBody(el))
+      .filter((block) => block.length > 0);
+    if (blocks.length > 0) {
+      return blocks.slice(-6).join('\n\n---\n\n');
     }
     return '';
   }
 
   function readLinkedIn() {
-    const selectors = [
+    const items = Array.from(document.querySelectorAll('.msg-s-event-listitem'));
+    const lines = [];
+    let lastSender = '';
+
+    for (const item of items) {
+      const bodyEl = item.querySelector(
+        '.msg-s-event-listitem__body, [data-test-msg-body]'
+      );
+      if (!bodyEl) continue;
+      const text = stripNoiseLines(bodyEl.innerText || bodyEl.textContent);
+      if (!text) continue;
+
+      const senderEl = item.querySelector('.msg-s-message-group__name');
+      const sender = senderEl ? cleanText(senderEl.textContent) : lastSender;
+      if (sender) lastSender = sender;
+
+      const isOther =
+        item.classList.contains('msg-s-event-listitem--other') ||
+        Boolean(item.closest('.msg-s-event-listitem--other'));
+
+      let prefix = '';
+      if (isOther) {
+        prefix = sender ? `Client (${sender}): ` : 'Client: ';
+      } else if (sender) {
+        prefix = `${sender}: `;
+      }
+
+      lines.push(`${prefix}${text}`);
+    }
+
+    if (lines.length > 0) {
+      return lines.slice(-25).join('\n');
+    }
+
+    // Fallback flat selectors
+    const fallbackSelectors = [
       '.msg-s-event-listitem__body',
       '.msg-s-message-list-content p',
       '[data-test-msg-body]',
     ];
-    for (const selector of selectors) {
+    for (const selector of fallbackSelectors) {
       const nodes = Array.from(document.querySelectorAll(selector));
-      const lines = nodes
-        .map((el) => cleanText(el.innerText || el.textContent))
+      const flat = nodes
+        .map((el) => stripNoiseLines(el.innerText || el.textContent))
         .filter((line) => line.length > 0);
-      if (lines.length > 0) {
-        return lines.slice(-25).join('\n');
+      if (flat.length > 0) {
+        return flat.slice(-25).join('\n');
       }
     }
     return '';

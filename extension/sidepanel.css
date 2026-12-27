@@ -588,6 +588,56 @@ textarea:focus {
   color: var(--ink);
 }
 
+.brief-select {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 12px;
+}
+
+.load-brief-bar {
+  padding: 9px 11px;
+  gap: 6px;
+}
+
+.intake-subfooter {
+  padding-top: 2px;
+  border-top: 1px solid #e7decb;
+}
+
+.voice-handoff-link {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--blue);
+  text-decoration: none;
+}
+
+.voice-handoff-link:hover {
+  text-decoration: underline;
+}
+
+.co-form {
+  padding-top: 6px;
+  border-top: 1px solid #e7decb;
+  gap: 6px;
+}
+
+.co-grid {
+  display: grid;
+  grid-template-columns: 1fr 0.8fr 1fr;
+  gap: 5px;
+}
+
+.co-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
 .sp-footer {
   padding: 10px 12px 14px;
   text-align: center;

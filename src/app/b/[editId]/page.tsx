@@ -73,6 +73,7 @@ function SavedBriefPageInner() {
   const [hasUnsavedEdits, setHasUnsavedEdits] = useState(false);
   const hasUnsavedEditsRef = useRef(false);
   const editRevisionRef = useRef(0);
+  const sessionRef = useRef<StoredSession | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [refreshToast, setRefreshToast] = useState<string | null>(null);
   const [workspaceSignedIn, setWorkspaceSignedIn] = useState(false);
@@ -142,9 +143,14 @@ function SavedBriefPageInner() {
     [editId]
   );
 
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
+
   const refreshStatus = useCallback(
     async (manual = false) => {
       if (hasUnsavedEditsRef.current) return;
+      const startRev = editRevisionRef.current;
       if (manual) {
         setIsRefreshing(true);
         setError(null);
@@ -161,11 +167,12 @@ function SavedBriefPageInner() {
           );
         }
         const latest = StoredSessionSchema.parse(await response.json());
-        if (hasUnsavedEditsRef.current) return;
+        if (hasUnsavedEditsRef.current || editRevisionRef.current !== startRev) return;
+        const prev = sessionRef.current;
         const sessionChanged =
-          !session ||
-          latest.updatedAt !== session.updatedAt ||
-          latest.clientConfirmedAt !== session.clientConfirmedAt;
+          !prev ||
+          latest.updatedAt !== prev.updatedAt ||
+          latest.clientConfirmedAt !== prev.clientConfirmedAt;
         if (sessionChanged) {
           const readiness = computeReadiness(latest.brief);
           saveRecentBrief({
@@ -185,13 +192,13 @@ function SavedBriefPageInner() {
           });
         }
         if (
-          session &&
-          (latest.updatedAt !== session.updatedAt ||
-            latest.clientConfirmedAt !== session.clientConfirmedAt)
+          prev &&
+          (latest.updatedAt !== prev.updatedAt ||
+            latest.clientConfirmedAt !== prev.clientConfirmedAt)
         ) {
           const clientConfirmed =
             latest.clientConfirmedAt !== null &&
-            latest.clientConfirmedAt !== session.clientConfirmedAt;
+            latest.clientConfirmedAt !== prev.clientConfirmedAt;
           setRefreshToast(
             clientConfirmed
               ? 'Client confirmed project details!'
@@ -199,11 +206,12 @@ function SavedBriefPageInner() {
           );
           window.setTimeout(() => setRefreshToast(null), 4500);
         }
+        sessionRef.current = latest;
         setSession(latest);
         const coRes = await fetch(`/api/sessions/${editId}/change-orders`, {
           cache: 'no-store',
         });
-        if (coRes.ok) {
+        if (coRes.ok && editRevisionRef.current === startRev) {
           const coBody = (await coRes.json()) as { changeOrders?: unknown[] };
           const parsedOrders = (coBody.changeOrders ?? [])
             .map((item) => ChangeOrderSchema.safeParse(item))
@@ -221,24 +229,34 @@ function SavedBriefPageInner() {
         if (manual) setIsRefreshing(false);
       }
     },
-    [editId, session]
+    [editId]
   );
 
+  const hasSession = session !== null;
+  const isClientConfirmed = Boolean(session?.clientConfirmedAt);
+
   useEffect(() => {
-    if (!session || hasUnsavedEdits) return;
+    if (!hasSession || hasUnsavedEdits) return;
     const poll = () => {
-      if (document.visibilityState === 'visible') void refreshStatus();
+      void refreshStatus();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshStatus();
+      }
     };
     const interval = window.setInterval(
       poll,
-      session.clientConfirmedAt ? 15_000 : 8_000
+      isClientConfirmed ? 15_000 : 8_000
     );
-    document.addEventListener('visibilitychange', poll);
+    window.addEventListener('focus', poll);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', poll);
+      window.removeEventListener('focus', poll);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [hasUnsavedEdits, refreshStatus, session]);
+  }, [hasSession, hasUnsavedEdits, isClientConfirmed, refreshStatus]);
 
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const clientPath = session ? `/c/${session.clientId}` : '';

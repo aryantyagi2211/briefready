@@ -1,10 +1,11 @@
 'use strict';
 
 const DEFAULT_API_BASE = 'https://usebriefready.vercel.app';
+const MAX_SAVED_CHATS = 15;
 const SAMPLE_CHAT = [
-  'Bhai ek simple sa modern website chahiye hamari bakery ke liye.',
-  'WhatsApp order button aur menu page lagana hai. Jaldi chahiye!',
-  'Budget baad mein dekh lenge, email bakery.demo@example.com.',
+  'Client: Bhai ek simple sa modern website chahiye hamari bakery ke liye.',
+  'Client: WhatsApp order button aur menu page lagana hai. Jaldi chahiye!',
+  'Client: Budget baad mein dekh lenge, email bakery.demo@example.com.',
 ].join('\n');
 
 const EXTRA_ASK_CUES = [
@@ -21,18 +22,26 @@ const state = {
   apiBaseUrl: DEFAULT_API_BASE,
   workspaceHandle: '',
   workspaceConnected: false,
+  currentChatKey: 'default',
+  savedChats: {},
   currentBrief: null,
+  currentEditId: null,
+  currentClientId: null,
   currentScopeResult: null,
   detectedExtraAskMessage: '',
   copilotMessages: [],
   liveWatchTimer: null,
   liveWatchTabId: null,
+  lastWatchHash: '',
+  lastWatchLineCount: 0,
   busy: {
     analyze: false,
     scope: false,
     session: false,
     ws: false,
     copilot: false,
+    briefs: false,
+    co: false,
   },
 };
 
@@ -50,6 +59,40 @@ function normalizeApiBase(raw) {
     // fall back below
   }
   return DEFAULT_API_BASE;
+}
+
+function hashText(text) {
+  let hash = 5381;
+  const s = String(text || '');
+  for (let i = 0; i < s.length; i += 1) {
+    hash = ((hash << 5) + hash) ^ s.charCodeAt(i);
+  }
+  return (hash >>> 0).toString(16);
+}
+
+function countNonEmptyLines(text) {
+  return String(text || '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean).length;
+}
+
+function getChatKeyFromUrl(urlStr) {
+  if (!urlStr) return 'default';
+  try {
+    const u = new URL(urlStr);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return 'default';
+    if (u.hostname === 'mail.google.com') {
+      const hashPart = (u.hash || '').slice(0, 64);
+      return `${u.hostname}${hashPart}`;
+    }
+    if (u.hostname === 'web.whatsapp.com') {
+      return u.hostname;
+    }
+    return `${u.hostname}${u.pathname}`.slice(0, 120);
+  } catch {
+    return 'default';
+  }
 }
 
 let toastTimer = null;
@@ -72,6 +115,10 @@ function showError(msg) {
   }
   el.textContent = msg;
   el.hidden = false;
+}
+
+function showSessionExpired(show) {
+  $('session-expired-banner').hidden = !show;
 }
 
 function switchTab(tabName) {
@@ -132,12 +179,129 @@ async function ensureReaderInjected(tabId) {
   });
 }
 
-async function readFromActiveTab(targetInputId) {
-  showError('');
+function persistSavedChats() {
+  const entries = Object.entries(state.savedChats).sort(
+    (a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0)
+  );
+  const trimmed = {};
+  for (const [k, v] of entries.slice(0, MAX_SAVED_CHATS)) {
+    trimmed[k] = v;
+  }
+  state.savedChats = trimmed;
+  // Never store raw PIN in chrome.storage.local
+  chrome.storage.local.set({ savedChats: state.savedChats });
+}
+
+function saveCurrentChatDraft() {
+  const key = state.currentChatKey || 'default';
+  const chatText = $('chat-input').value;
+  if (!chatText && !state.currentBrief && !state.currentEditId) {
+    return;
+  }
+  state.savedChats[key] = {
+    chatText: chatText.slice(0, 8000),
+    sourceMeta: $('source-meta').textContent || '',
+    brief: state.currentBrief || null,
+    editId: state.currentEditId || null,
+    clientId: state.currentClientId || null,
+    updatedAt: Date.now(),
+  };
+  persistSavedChats();
+}
+
+function restoreChatForKey(key) {
+  state.currentChatKey = key || 'default';
+  const entry = state.savedChats[state.currentChatKey];
+  if (!entry) return;
+  $('chat-input').value = entry.chatText || '';
+  updateChatCount();
+  if (entry.sourceMeta) {
+    $('source-meta').textContent = entry.sourceMeta;
+  }
+  if (entry.brief) {
+    state.currentBrief = entry.brief;
+    state.currentEditId = entry.editId || null;
+    state.currentClientId = entry.clientId || null;
+    renderReport(entry.brief);
+    if (state.currentEditId && state.currentClientId) {
+      renderSessionLinks(state.currentEditId, state.currentClientId);
+    }
+  }
+}
+
+function clearSavedChat() {
+  const key = state.currentChatKey || 'default';
+  delete state.savedChats[key];
+  persistSavedChats();
+
+  $('chat-input').value = '';
+  $('scope-input').value = '';
+  updateChatCount();
+  $('source-meta').textContent =
+    'Works on WhatsApp Web, Gmail, LinkedIn Messaging, or paste text below.';
+  state.currentBrief = null;
+  state.currentEditId = null;
+  state.currentClientId = null;
+  state.currentScopeResult = null;
+  state.copilotMessages = [];
+  state.lastWatchHash = '';
+  state.lastWatchLineCount = 0;
+
+  $('extra-ask-banner').hidden = true;
+  $('live-diff-badge').hidden = true;
+  $('report-empty').hidden = false;
+  $('report-content').hidden = true;
+  $('session-links').hidden = true;
+  $('scope-results').hidden = true;
+  $('scope-co-card').hidden = true;
+  renderCopilotThread();
+  showToast('Saved chat cleared.');
+}
+
+function updateLiveDiffBadge(text, isLiveTick) {
+  const badge = $('live-diff-badge');
+  const nextHash = hashText(text);
+  const nextLines = countNonEmptyLines(text);
+
+  if (!isLiveTick || !state.lastWatchHash) {
+    state.lastWatchHash = nextHash;
+    state.lastWatchLineCount = nextLines;
+    if (isLiveTick) {
+      badge.textContent = 'Watching active chat';
+      badge.className = 'badge badge-muted';
+      badge.hidden = false;
+    }
+    return;
+  }
+
+  if (nextHash === state.lastWatchHash) {
+    badge.textContent = 'No new messages';
+    badge.className = 'badge badge-muted';
+    badge.hidden = false;
+    return;
+  }
+
+  const diff = nextLines - state.lastWatchLineCount;
+  state.lastWatchHash = nextHash;
+  state.lastWatchLineCount = nextLines;
+
+  if (diff > 0) {
+    badge.textContent = `+${diff} new line${diff === 1 ? '' : 's'} detected`;
+  } else {
+    badge.textContent = 'Updated messages detected';
+  }
+  badge.className = 'badge badge-amber';
+  badge.hidden = false;
+}
+
+async function readFromActiveTab(targetInputId, isLiveTick = false) {
+  if (!isLiveTick) showError('');
   try {
     const tab = await getActiveTab();
     if (!tab || typeof tab.id !== 'number') {
-      showError('No active tab found. Paste client text directly below.');
+      if (!isLiveTick) {
+        showError('No active tab found. Paste client text directly below.');
+      }
       return;
     }
     if (
@@ -146,7 +310,11 @@ async function readFromActiveTab(targetInputId) {
         tab.url.startsWith('edge://') ||
         tab.url.startsWith('chrome-extension://'))
     ) {
-      showError('Chrome system pages cannot be read. Open WhatsApp Web, Gmail, LinkedIn, or paste text below.');
+      if (!isLiveTick) {
+        showError(
+          'Chrome system pages cannot be read. Open WhatsApp Web, Gmail, LinkedIn, or paste text below.'
+        );
+      }
       return;
     }
 
@@ -161,25 +329,36 @@ async function readFromActiveTab(targetInputId) {
 
     const payload = results && results[0] ? results[0].result : null;
     if (!payload || !payload.ok) {
-      showError(
-        payload?.error ||
-          'Could not read messages on this tab. Highlight the text or paste it manually.'
-      );
+      if (!isLiveTick) {
+        showError(
+          payload?.error ||
+            'Could not read messages on this tab. Highlight the text or paste it manually.'
+        );
+      }
       return;
     }
+
+    const nextKey = getChatKeyFromUrl(payload.url || tab.url);
+    state.currentChatKey = nextKey;
 
     const input = $(targetInputId);
     input.value = payload.text;
     updateChatCount();
     if (targetInputId === 'chat-input') {
       updateExtraAskBanner(payload.text);
+      updateLiveDiffBadge(payload.text, isLiveTick);
+      saveCurrentChatDraft();
     }
     $('source-meta').textContent = `Read from ${payload.source} (${payload.text.length.toLocaleString()} chars).`;
-    showToast(`Read text from ${payload.source}.`);
+    if (!isLiveTick) {
+      showToast(`Read text from ${payload.source}.`);
+    }
   } catch {
-    showError(
-      'Unable to read this tab (restricted site or permission not granted). Paste the message manually.'
-    );
+    if (!isLiveTick) {
+      showError(
+        'Unable to read this tab (restricted site or permission not granted). Paste the message manually.'
+      );
+    }
   }
 }
 
@@ -242,7 +421,8 @@ async function toggleLiveWatch(checked) {
     return;
   }
   state.liveWatchTabId = tab.id;
-  await readFromActiveTab('chat-input');
+  state.lastWatchHash = '';
+  await readFromActiveTab('chat-input', true);
   state.liveWatchTimer = window.setInterval(async () => {
     const active = await getActiveTab().catch(() => null);
     if (!active || active.id !== state.liveWatchTabId) {
@@ -250,7 +430,7 @@ async function toggleLiveWatch(checked) {
       showToast('Live Watch paused (active tab changed).');
       return;
     }
-    await readFromActiveTab('chat-input');
+    await readFromActiveTab('chat-input', true);
   }, 15_000);
 }
 
@@ -270,7 +450,8 @@ function detectExtraAskCue(text) {
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
-  const candidates = lines.length > 0 ? [lines[lines.length - 1], ...lines.slice(-4).reverse()] : [];
+  const candidates =
+    lines.length > 0 ? [lines[lines.length - 1], ...lines.slice(-4).reverse()] : [];
   const lowerAll = String(text || '').toLowerCase();
 
   for (const line of candidates) {
@@ -283,7 +464,10 @@ function detectExtraAskCue(text) {
 
   const fallbackCue = EXTRA_ASK_CUES.find((cue) => lowerAll.includes(cue));
   if (fallbackCue) {
-    return { cue: fallbackCue, message: lines[lines.length - 1] || String(text || '').trim() };
+    return {
+      cue: fallbackCue,
+      message: lines[lines.length - 1] || String(text || '').trim(),
+    };
   }
   return null;
 }
@@ -306,6 +490,7 @@ function renderWorkspaceStatus() {
   const headerBadge = $('header-sync-badge');
   const headerText = $('header-sync-text');
   const signoutBtn = $('ws-signout-btn');
+  const loadBriefBar = $('load-brief-bar');
   if (state.workspaceConnected && state.workspaceHandle) {
     const handleLabel = state.workspaceHandle.startsWith('@')
       ? state.workspaceHandle
@@ -315,11 +500,114 @@ function renderWorkspaceStatus() {
     headerText.textContent = `Synced: ${handleLabel}`;
     headerBadge.hidden = false;
     signoutBtn.hidden = false;
+    loadBriefBar.hidden = false;
   } else {
     badge.textContent = 'Not connected';
     badge.className = 'badge badge-muted';
     headerBadge.hidden = true;
     signoutBtn.hidden = true;
+    loadBriefBar.hidden = true;
+  }
+}
+
+async function fetchWorkspaceBriefs() {
+  if (!state.workspaceConnected || state.busy.briefs) return;
+  state.apiBaseUrl = normalizeApiBase($('api-base-url').value);
+  state.busy.briefs = true;
+  $('refresh-briefs-btn').disabled = true;
+
+  try {
+    const res = await fetch(`${state.apiBaseUrl}/api/workspace/briefs`, {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+    });
+    if (res.status === 401) {
+      showSessionExpired(true);
+      return;
+    }
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showError(body.error || 'Could not load synced briefs.');
+      return;
+    }
+    if (body.signedIn === false) {
+      showSessionExpired(true);
+      return;
+    }
+
+    showSessionExpired(false);
+    const select = $('saved-brief-select');
+    const prevValue = select.value;
+    select.textContent = '';
+
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    const briefs = Array.isArray(body.briefs) ? body.briefs : [];
+    placeholder.textContent =
+      briefs.length > 0
+        ? `Choose a brief (${briefs.length})…`
+        : 'No saved briefs in My Briefs yet';
+    select.appendChild(placeholder);
+
+    for (const item of briefs) {
+      const opt = document.createElement('option');
+      opt.value = item.editId;
+      const pct = typeof item.readinessScore === 'number' ? `${item.readinessScore}%` : '';
+      opt.textContent = `${item.title || 'Untitled brief'}${pct ? ` (${pct})` : ''}`;
+      select.appendChild(opt);
+    }
+
+    if (prevValue && briefs.some((b) => b.editId === prevValue)) {
+      select.value = prevValue;
+    }
+  } catch {
+    showError('Network error loading My Briefs list.');
+  } finally {
+    state.busy.briefs = false;
+    $('refresh-briefs-btn').disabled = false;
+  }
+}
+
+async function loadExistingBriefByEditId(editId) {
+  if (!editId) return;
+  showError('');
+  state.apiBaseUrl = normalizeApiBase($('api-base-url').value);
+  try {
+    const res = await fetch(`${state.apiBaseUrl}/api/sessions/${editId}`, {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+    });
+    if (res.status === 401) {
+      showSessionExpired(true);
+      return;
+    }
+    const session = await res.json().catch(() => ({}));
+    if (!res.ok || !session.brief) {
+      showError(session.error || 'Could not load that saved brief.');
+      return;
+    }
+
+    state.currentBrief = session.brief;
+    state.currentEditId = session.editId || editId;
+    state.currentClientId = session.clientId || null;
+
+    if (session.brief.originalRequest && !$('chat-input').value.trim()) {
+      $('chat-input').value = session.brief.originalRequest;
+      updateChatCount();
+    }
+
+    renderReport(session.brief);
+    if (state.currentEditId && state.currentClientId) {
+      renderSessionLinks(state.currentEditId, state.currentClientId);
+    }
+    saveCurrentChatDraft();
+    updateCopilotContextHint();
+    showToast('Loaded saved brief for Scope Guard & Co-Pilot.');
+    switchTab('report');
+  } catch {
+    showError('Network error loading saved brief.');
   }
 }
 
@@ -344,6 +632,11 @@ async function connectWorkspace() {
       body: JSON.stringify({ handle, pin, mode: 'auto' }),
     });
     const body = await res.json().catch(() => ({}));
+    if (res.status === 401) {
+      showSessionExpired(true);
+      $('ws-msg').textContent = body.error || 'Incorrect handle or PIN.';
+      return;
+    }
     if (!res.ok) {
       $('ws-msg').textContent = body.error || 'Could not connect workspace.';
       return;
@@ -351,9 +644,11 @@ async function connectWorkspace() {
     state.workspaceHandle = body.handle || handle;
     state.workspaceConnected = true;
     $('ws-pin').value = '';
+    showSessionExpired(false);
     saveSettings();
     renderWorkspaceStatus();
     $('ws-msg').textContent = `Connected to ${state.workspaceHandle} (PIN not saved locally).`;
+    void fetchWorkspaceBriefs();
   } catch {
     $('ws-msg').textContent = 'Network error connecting to BriefReady API.';
   } finally {
@@ -374,6 +669,7 @@ async function disconnectWorkspace() {
   }
   state.workspaceConnected = false;
   state.workspaceHandle = '';
+  showSessionExpired(false);
   saveSettings();
   renderWorkspaceStatus();
   $('ws-msg').textContent = 'Disconnected.';
@@ -459,7 +755,7 @@ function renderReport(brief) {
   $('report-empty').hidden = true;
   $('report-content').hidden = false;
   $('session-links').hidden = true;
-  $('scope-prereq').textContent = 'Comparing new client asks against your analyzed brief.';
+  $('scope-prereq').textContent = 'Comparing new client asks against your active brief.';
 
   const readiness = computeSimpleReadiness(brief);
   $('readiness-pct').textContent = `${readiness.score}%`;
@@ -534,7 +830,10 @@ async function analyzeRequest() {
       return;
     }
     state.currentBrief = body;
+    state.currentEditId = null;
+    state.currentClientId = null;
     renderReport(body);
+    saveCurrentChatDraft();
     switchTab('report');
   } catch {
     showError('Network error reaching BriefReady API. Check Settings → API Base URL.');
@@ -579,6 +878,18 @@ function buildLinkRow(label, url) {
   return wrap;
 }
 
+function renderSessionLinks(editId, clientId) {
+  const box = $('session-links');
+  box.textContent = '';
+  box.appendChild(
+    buildLinkRow('Owner Edit Link', `${state.apiBaseUrl}/b/${editId}`)
+  );
+  box.appendChild(
+    buildLinkRow('Client Approval Link', `${state.apiBaseUrl}/c/${clientId}`)
+  );
+  box.hidden = false;
+}
+
 async function createAgreedBrief() {
   if (!state.currentBrief || state.busy.session) return;
   showError('');
@@ -600,26 +911,33 @@ async function createAgreedBrief() {
       return;
     }
 
+    state.currentEditId = body.editId;
+    state.currentClientId = body.clientId;
+    saveCurrentChatDraft();
+
     if (state.workspaceConnected) {
       fetch(`${state.apiBaseUrl}/api/workspace/link`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ editId: body.editId }),
-      }).catch(() => {
-        // Non-fatal if workspace cookie expired
-      });
+      })
+        .then((linkRes) => {
+          if (linkRes.status === 401) {
+            showSessionExpired(true);
+          } else if (linkRes.ok) {
+            void fetchWorkspaceBriefs();
+          }
+        })
+        .catch(() => {
+          // Non-fatal network error
+        });
     }
 
-    const box = $('session-links');
-    box.textContent = '';
-    box.appendChild(
-      buildLinkRow('Owner Edit Link', `${state.apiBaseUrl}${body.editPath}`)
-    );
-    box.appendChild(
-      buildLinkRow('Client Approval Link', `${state.apiBaseUrl}${body.clientPath}`)
-    );
-    box.hidden = false;
+    renderSessionLinks(body.editId, body.clientId);
+    if (state.currentScopeResult && state.currentScopeResult.overallVerdict === 'out_of_scope') {
+      renderScopeChangeOrderCard(state.currentScopeResult);
+    }
     showToast('Agreed brief saved!');
   } catch {
     showError('Network error while saving agreed brief.');
@@ -630,11 +948,111 @@ async function createAgreedBrief() {
   }
 }
 
+function renderScopeChangeOrderCard(scopeResult) {
+  const card = $('scope-co-card');
+  const openBuilder = $('scope-co-open-builder');
+  const quickToggle = $('scope-co-quick-toggle');
+  const saveBriefBtn = $('scope-co-save-brief-btn');
+  const hint = $('scope-co-hint');
+  const form = $('scope-co-form');
+  const linkBox = $('scope-co-link-box');
+
+  form.hidden = true;
+  linkBox.hidden = true;
+
+  if (!scopeResult || scopeResult.overallVerdict !== 'out_of_scope') {
+    card.hidden = true;
+    return;
+  }
+
+  const firstOut = (scopeResult.asks || []).find((a) => a.verdict === 'out_of_scope') ||
+    (scopeResult.asks || [])[0];
+  $('co-title').value = firstOut && firstOut.ask ? firstOut.ask.slice(0, 140) : 'Out-of-scope add-on';
+
+  if (state.currentEditId) {
+    openBuilder.hidden = false;
+    quickToggle.hidden = false;
+    saveBriefBtn.hidden = true;
+    hint.textContent = 'Create a quick /co approval link or open the full builder.';
+  } else {
+    openBuilder.hidden = true;
+    quickToggle.hidden = true;
+    saveBriefBtn.hidden = false;
+    hint.textContent = 'Save this brief first to attach a Change-Order Approval Request.';
+  }
+
+  card.hidden = false;
+}
+
+async function createQuickChangeOrder() {
+  if (!state.currentEditId || state.busy.co) return;
+  showError('');
+  const title = $('co-title').value.trim();
+  const currency = $('co-currency').value === 'USD' ? 'USD' : 'INR';
+  const hours = Number($('co-hours').value) || 0;
+  const hourlyRate = Number($('co-rate').value) || 0;
+  const taxPercent = Number($('co-tax').value) || 0;
+  const deliveryShiftDays = Math.max(0, Math.round(Number($('co-shift').value) || 0));
+
+  if (!title || hours <= 0) {
+    showError('Enter a change-order title and hours > 0.');
+    return;
+  }
+
+  const scopeResult = state.currentScopeResult;
+  const firstOut = scopeResult
+    ? (scopeResult.asks || []).find((a) => a.verdict === 'out_of_scope') ||
+      (scopeResult.asks || [])[0]
+    : null;
+
+  state.apiBaseUrl = normalizeApiBase($('api-base-url').value);
+  state.busy.co = true;
+  $('co-create-btn').disabled = true;
+  $('co-create-btn').textContent = 'Creating…';
+
+  try {
+    const res = await fetch(`${state.apiBaseUrl}/api/change-orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        editId: state.currentEditId,
+        title,
+        sourceVerdictText: firstOut?.reason || 'Outside agreed scope.',
+        sourceQuote: firstOut?.askQuote?.text || null,
+        scopeStatus: 'out_of_scope',
+        currency,
+        lineItems: [{ label: title.slice(0, 120), hours, hourlyRate }],
+        taxPercent,
+        deliveryShiftDays,
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || !body.approvalPath) {
+      showError(body.error || 'Could not create Change Order link.');
+      return;
+    }
+
+    const approvalUrl = `${state.apiBaseUrl}${body.approvalPath}`;
+    const linkBox = $('scope-co-link-box');
+    linkBox.textContent = '';
+    linkBox.appendChild(buildLinkRow('Client Approval Link', approvalUrl));
+    linkBox.hidden = false;
+    $('scope-co-form').hidden = true;
+    showToast('Change Order link created!');
+  } catch {
+    showError('Network error creating Change Order.');
+  } finally {
+    state.busy.co = false;
+    $('co-create-btn').disabled = false;
+    $('co-create-btn').textContent = 'Create /co Approval Link';
+  }
+}
+
 async function checkScope() {
   if (state.busy.scope) return;
   showError('');
   if (!state.currentBrief) {
-    showError('Analyze a brief in Live Brief first so Scope Guard can compare against it.');
+    showError('Analyze or load a brief first so Scope Guard can compare against it.');
     return;
   }
   const clientMessage = $('scope-input').value.trim();
@@ -660,6 +1078,8 @@ async function checkScope() {
       return;
     }
 
+    state.currentScopeResult = body;
+
     const banner = $('scope-verdict-banner');
     const verdictMap = {
       in_scope: ['IN SCOPE', 'badge-green'],
@@ -669,6 +1089,8 @@ async function checkScope() {
     const [label, cls] = verdictMap[body.overallVerdict] || ['UNCLEAR', 'badge-amber'];
     banner.textContent = label;
     banner.className = `badge-banner ${cls}`;
+
+    renderScopeChangeOrderCard(body);
 
     const asksEl = $('scope-asks');
     asksEl.textContent = '';
@@ -738,7 +1160,7 @@ function updateCopilotContextHint() {
       ? `Chat loaded (${chatLen.toLocaleString()} chars)`
       : 'No chat loaded yet'
   );
-  if (hasBrief) parts.push('+ analyzed brief summary');
+  if (hasBrief) parts.push('+ brief summary');
   $('copilot-context').textContent = `${parts.join(' ')} · PII masked before AI. Never sends automatically.`;
 }
 
@@ -902,14 +1324,25 @@ async function askCopilot(presetQuestion) {
 
 document.addEventListener('DOMContentLoaded', () => {
   chrome.storage.local.get(
-    ['apiBaseUrl', 'workspaceHandle', 'workspaceConnected'],
-    (stored) => {
+    ['apiBaseUrl', 'workspaceHandle', 'workspaceConnected', 'savedChats'],
+    async (stored) => {
       state.apiBaseUrl = normalizeApiBase(stored.apiBaseUrl || DEFAULT_API_BASE);
       state.workspaceHandle = String(stored.workspaceHandle || '');
       state.workspaceConnected = Boolean(stored.workspaceConnected);
+      state.savedChats =
+        stored.savedChats && typeof stored.savedChats === 'object'
+          ? stored.savedChats
+          : {};
       $('api-base-url').value = state.apiBaseUrl;
       $('ws-handle').value = state.workspaceHandle;
       renderWorkspaceStatus();
+
+      const tab = await getActiveTab().catch(() => null);
+      restoreChatForKey(getChatKeyFromUrl(tab?.url || ''));
+
+      if (state.workspaceConnected) {
+        void fetchWorkspaceBriefs();
+      }
     }
   );
 
@@ -918,6 +1351,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const nextHidden = !panel.hidden;
     panel.hidden = nextHidden;
     $('settings-toggle').setAttribute('aria-expanded', String(!nextHidden));
+  });
+
+  $('session-reconnect-btn').addEventListener('click', () => {
+    $('settings-panel').hidden = false;
+    $('settings-toggle').setAttribute('aria-expanded', 'true');
+    $('ws-pin').focus();
   });
 
   $('api-base-url').addEventListener('change', saveSettings);
@@ -937,6 +1376,13 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   $('ws-signout-btn').addEventListener('click', () => {
     void disconnectWorkspace();
+  });
+
+  $('refresh-briefs-btn').addEventListener('click', () => {
+    void fetchWorkspaceBriefs();
+  });
+  $('saved-brief-select').addEventListener('change', (ev) => {
+    void loadExistingBriefByEditId(ev.target.value);
   });
 
   $('tab-intake').addEventListener('click', () => switchTab('intake'));
@@ -965,14 +1411,17 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   $('read-chat-btn').addEventListener('click', () => {
-    void readFromActiveTab('chat-input');
+    void readFromActiveTab('chat-input', false);
   });
   $('load-sample-btn').addEventListener('click', () => {
     $('chat-input').value = SAMPLE_CHAT;
     updateChatCount();
     updateExtraAskBanner(SAMPLE_CHAT);
+    saveCurrentChatDraft();
     $('source-meta').textContent = 'Loaded built-in EN/Hinglish sample chat.';
   });
+  $('clear-chat-btn').addEventListener('click', clearSavedChat);
+
   $('extra-ask-dismiss').addEventListener('click', () => {
     $('extra-ask-banner').hidden = true;
   });
@@ -986,7 +1435,10 @@ document.addEventListener('DOMContentLoaded', () => {
   $('live-watch-toggle').addEventListener('change', (ev) => {
     void toggleLiveWatch(ev.target.checked);
   });
-  $('chat-input').addEventListener('input', updateChatCount);
+  $('chat-input').addEventListener('input', () => {
+    updateChatCount();
+    saveCurrentChatDraft();
+  });
   $('analyze-btn').addEventListener('click', () => {
     void analyzeRequest();
   });
@@ -994,10 +1446,26 @@ document.addEventListener('DOMContentLoaded', () => {
     void createAgreedBrief();
   });
   $('scope-read-btn').addEventListener('click', () => {
-    void readFromActiveTab('scope-input');
+    void readFromActiveTab('scope-input', false);
   });
   $('scope-check-btn').addEventListener('click', () => {
     void checkScope();
+  });
+
+  $('scope-co-open-builder').addEventListener('click', () => {
+    if (state.currentEditId) {
+      chrome.tabs.create({ url: `${state.apiBaseUrl}/b/${state.currentEditId}` });
+    }
+  });
+  $('scope-co-quick-toggle').addEventListener('click', () => {
+    const form = $('scope-co-form');
+    form.hidden = !form.hidden;
+  });
+  $('scope-co-save-brief-btn').addEventListener('click', () => {
+    void createAgreedBrief();
+  });
+  $('co-create-btn').addEventListener('click', () => {
+    void createQuickChangeOrder();
   });
 
   window.addEventListener('unload', stopLiveWatch);

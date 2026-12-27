@@ -563,7 +563,7 @@ export function useBriefWorkspace() {
         updatedAt: new Date().toISOString(),
       });
       clearActiveDraft();
-      router.push(links.editPath);
+      router.push(`/b/${data.editId}`);
     } catch {
       setLinkError('Network error while creating client link.');
     } finally {

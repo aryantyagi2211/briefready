@@ -119,6 +119,21 @@
 
     <main class="sp-main">
       <div id="global-toast" class="toast" role="status" hidden></div>
+      <div id="session-expired-banner" class="alert alert-amber" role="alert" hidden>
+        <div class="row-between">
+          <strong>Session expired — reconnect in Settings</strong>
+          <button type="button" id="session-reconnect-btn" class="chip">Open Settings</button>
+        </div>
+      </div>
+      <div id="load-brief-bar" class="card load-brief-bar" hidden>
+        <div class="row-between">
+          <label for="saved-brief-select">Load Existing Brief ▾</label>
+          <button type="button" id="refresh-briefs-btn" class="chip">Refresh</button>
+        </div>
+        <select id="saved-brief-select" class="brief-select">
+          <option value="">Choose a brief from My Briefs…</option>
+        </select>
+      </div>
       <div id="extra-ask-banner" class="alert alert-amber" role="status" hidden>
         <div class="row-between">
           <strong>Possible extra ask detected</strong>
@@ -143,10 +158,13 @@
             </button>
           </div>
 
-          <label class="toggle-row" for="live-watch-toggle">
-            <input type="checkbox" id="live-watch-toggle" />
-            <span>Live Watch (15s) while panel is open</span>
-          </label>
+          <div class="row-between">
+            <label class="toggle-row" for="live-watch-toggle">
+              <input type="checkbox" id="live-watch-toggle" />
+              <span>Live Watch (15s)</span>
+            </label>
+            <span id="live-diff-badge" class="badge badge-muted" hidden>No new messages</span>
+          </div>
           <p id="source-meta" class="hint">
             Works on WhatsApp Web, Gmail, LinkedIn Messaging, or paste text below.
           </p>
@@ -168,6 +186,20 @@
           <button type="button" id="analyze-btn" class="btn btn-accent btn-full">
             Analyze Request →
           </button>
+
+          <div class="row-between intake-subfooter">
+            <button type="button" id="clear-chat-btn" class="btn btn-ghost btn-sm">
+              Clear Saved Chat
+            </button>
+            <a
+              href="https://usebriefready.vercel.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="voice-handoff-link"
+            >
+              Voice Note / Live Call ↗
+            </a>
+          </div>
         </div>
       </section>
 
@@ -247,6 +279,42 @@
 
         <div id="scope-results" class="stack" hidden>
           <div id="scope-verdict-banner" class="badge-banner"></div>
+          <div id="scope-co-card" class="card" hidden>
+            <div class="row-between">
+              <span class="section-title">Change Order Action</span>
+              <button type="button" id="scope-co-open-builder" class="chip" hidden>
+                Open Change Order Builder ↗
+              </button>
+            </div>
+            <p id="scope-co-hint" class="hint"></p>
+            <div class="btn-row">
+              <button type="button" id="scope-co-quick-toggle" class="btn btn-primary btn-sm" hidden>
+                Quick Change Order
+              </button>
+              <button type="button" id="scope-co-save-brief-btn" class="btn btn-secondary btn-sm" hidden>
+                Save Brief to Create Change Order →
+              </button>
+            </div>
+            <div id="scope-co-form" class="field co-form" hidden>
+              <input type="text" id="co-title" maxlength="200" placeholder="Change-order title" />
+              <div class="co-grid">
+                <select id="co-currency" class="brief-select" aria-label="Currency">
+                  <option value="INR">INR ₹</option>
+                  <option value="USD">USD $</option>
+                </select>
+                <input type="number" id="co-hours" min="0.5" max="1000" step="0.5" value="4" placeholder="Hours" aria-label="Hours" />
+                <input type="number" id="co-rate" min="0" max="1000000" value="1500" placeholder="Rate" aria-label="Hourly rate" />
+              </div>
+              <div class="co-grid-2">
+                <input type="number" id="co-tax" min="0" max="100" step="0.5" value="0" placeholder="GST / Tax %" aria-label="Tax percent" />
+                <input type="number" id="co-shift" min="0" max="365" step="1" value="2" placeholder="+Days" aria-label="Delivery shift days" />
+              </div>
+              <button type="button" id="co-create-btn" class="btn btn-accent btn-sm">
+                Create /co Approval Link
+              </button>
+            </div>
+            <div id="scope-co-link-box" class="link-box" hidden></div>
+          </div>
           <div id="scope-asks" class="stack"></div>
           <div id="scope-replies" class="stack"></div>
         </div>

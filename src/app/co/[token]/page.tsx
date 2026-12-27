@@ -121,16 +121,6 @@ function ChangeOrderApprovalInner() {
                 No login required. Review this Change-Order Approval Request and approve or decline below.
               </p>
             </div>
-            {order && (
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-md border border-[#8c7f6a] bg-white px-4 py-2 text-xs font-semibold text-[#1e1914] transition hover:bg-[#f3ece0] lg:hidden print:hidden"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Save as PDF
-              </button>
-            )}
           </div>
         </div>
       </header>
@@ -343,7 +333,7 @@ function ChangeOrderApprovalInner() {
                     <button
                       type="button"
                       onClick={() => window.print()}
-                      className="hidden min-h-11 w-full items-center justify-center gap-1.5 rounded-md border border-[#8c7f6a] bg-white px-3.5 py-2 text-xs font-semibold text-[#1e1914] transition hover:bg-[#f3ece0] lg:inline-flex"
+                      className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-md border border-[#8c7f6a] bg-white px-3.5 py-2 text-xs font-semibold text-[#1e1914] transition hover:bg-[#f3ece0]"
                     >
                       <Download className="h-3.5 w-3.5" />
                       Save as PDF
