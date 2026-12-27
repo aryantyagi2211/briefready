@@ -146,65 +146,55 @@ export function VoiceNoteIntake({
         onChange={handleFileChange}
       />
 
-      {/* 2 crisp mode pills */}
-      <div
-        role="tablist"
-        aria-label="Voice capture mode"
-        className="grid grid-cols-1 gap-2 sm:grid-cols-2"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'upload'}
-          onClick={() => {
-            setMode('upload');
-            setError(null);
-          }}
-          className={`flex min-h-11 flex-col items-start gap-0.5 rounded-md border px-3.5 py-2.5 text-left transition ${
-            mode === 'upload'
-              ? 'border-[#1e1914] bg-[#1e1914] text-white'
-              : 'border-[#d6cbb8] bg-white text-[#1e1914] hover:bg-[#fbf8f1]'
-          }`}
+      {/* Row 1 — Primary Mode segmented control */}
+      <div className="space-y-2">
+        <div
+          role="tablist"
+          aria-label="Voice capture mode"
+          className="grid w-full grid-cols-2 rounded-xl border border-stone-300/80 bg-stone-200/70 p-1 sm:inline-grid sm:w-auto sm:min-w-[300px]"
         >
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold">
-            <Upload className="h-3.5 w-3.5" />
-            Upload Audio
-          </span>
-          <span
-            className={`text-[11px] leading-snug ${
-              mode === 'upload' ? 'text-[#e5dccd]' : 'text-[#574e42]'
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'upload'}
+            onClick={() => {
+              setMode('upload');
+              setError(null);
+            }}
+            className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs transition ${
+              mode === 'upload'
+                ? 'border border-stone-300 bg-white font-semibold text-stone-900 shadow-sm'
+                : 'border border-transparent font-medium text-stone-600 hover:text-stone-900'
             }`}
           >
-            Saved WhatsApp voice note or call recording (.mp3, .wav, .m4a, .ogg, .webm, .mp4)
-          </span>
-        </button>
+            <Upload className="h-3.5 w-3.5 shrink-0" />
+            <span>Upload Audio</span>
+          </button>
 
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'live'}
-          onClick={() => {
-            setMode('live');
-            setError(null);
-          }}
-          className={`flex min-h-11 flex-col items-start gap-0.5 rounded-md border px-3.5 py-2.5 text-left transition ${
-            mode === 'live'
-              ? 'border-[#1e1914] bg-[#1e1914] text-white'
-              : 'border-[#d6cbb8] bg-white text-[#1e1914] hover:bg-[#fbf8f1]'
-          }`}
-        >
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold">
-            <PhoneCall className="h-3.5 w-3.5" />
-            Live Call
-          </span>
-          <span
-            className={`text-[11px] leading-snug ${
-              mode === 'live' ? 'text-[#e5dccd]' : 'text-[#574e42]'
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'live'}
+            onClick={() => {
+              setMode('live');
+              setError(null);
+            }}
+            className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs transition ${
+              mode === 'live'
+                ? 'border border-stone-300 bg-white font-semibold text-stone-900 shadow-sm'
+                : 'border border-transparent font-medium text-stone-600 hover:text-stone-900'
             }`}
           >
-            Mic (speakerphone) or ANY browser call tab (Meet, Zoom, Teams, WhatsApp Web) — captures both sides
-          </span>
-        </button>
+            <PhoneCall className="h-3.5 w-3.5 shrink-0" />
+            <span>Live Call</span>
+          </button>
+        </div>
+
+        {mode === 'upload' && (
+          <p className="text-xs leading-relaxed text-[#574e42]">
+            Saved WhatsApp voice note or call recording (.mp3, .wav, .m4a, .ogg, .webm, .mp4)
+          </p>
+        )}
       </div>
 
       {mode === 'live' ? (
@@ -216,7 +206,7 @@ export function VoiceNoteIntake({
       ) : (
         <>
           <p className="text-xs leading-relaxed text-[#574e42]">
-            Upload a saved voice note or call recording (.mp3, .wav, .m4a, .ogg, .webm, .mp4). Max{' '}
+            Max{' '}
             <strong className="text-[#1e1914]">
               {Math.round(MAX_VOICE_FILE_BYTES / (1024 * 1024))} MB / 3 min
             </strong>

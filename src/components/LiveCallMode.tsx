@@ -800,51 +800,61 @@ export function LiveCallMode({
 
   return (
     <div className="space-y-4">
-      {/* 2 clear source pills (disabled while active) */}
-      <div
-        role="radiogroup"
-        aria-label="Live call audio source"
-        className="grid grid-cols-1 gap-2 sm:grid-cols-2"
-      >
-        <button
-          type="button"
-          role="radio"
-          aria-checked={source === 'mic'}
-          disabled={isAnyActive || isTranscribingCall}
-          onClick={() => {
-            setSource('mic');
-            setError(null);
-            setTabNotice(null);
-          }}
-          className={`flex min-h-11 items-center gap-2 rounded-md border px-3.5 py-2.5 text-left text-xs font-semibold transition disabled:opacity-60 ${
-            source === 'mic'
-              ? 'border-[#1e1914] bg-[#1e1914] text-white'
-              : 'border-[#d6cbb8] bg-white text-[#1e1914] hover:bg-[#fbf8f1]'
-          }`}
+      {/* Row 2 — Secondary Source pills (disabled while active) */}
+      <div className="space-y-2">
+        <div
+          role="radiogroup"
+          aria-label="Live call audio source"
+          className="flex flex-wrap items-center gap-2"
         >
-          <Mic className="h-4 w-4 shrink-0" />
-          <span>Microphone (Speakerphone)</span>
-        </button>
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+            Source:
+          </span>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={source === 'mic'}
+            disabled={isAnyActive || isTranscribingCall}
+            onClick={() => {
+              setSource('mic');
+              setError(null);
+              setTabNotice(null);
+            }}
+            className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs transition disabled:opacity-60 ${
+              source === 'mic'
+                ? 'border-blue-400 bg-blue-50 font-medium text-blue-900'
+                : 'border-stone-300 bg-white/70 font-medium text-stone-600 hover:bg-white hover:text-stone-900'
+            }`}
+          >
+            <Mic className="h-3.5 w-3.5 shrink-0" />
+            <span>Mic (Speakerphone)</span>
+          </button>
 
-        <button
-          type="button"
-          role="radio"
-          aria-checked={source === 'tab'}
-          disabled={isAnyActive || isTranscribingCall}
-          onClick={() => {
-            setSource('tab');
-            setError(null);
-            setTabNotice(null);
-          }}
-          className={`flex min-h-11 items-center gap-2 rounded-md border px-3.5 py-2.5 text-left text-xs font-semibold transition disabled:opacity-60 ${
-            source === 'tab'
-              ? 'border-[#1e1914] bg-[#1e1914] text-white'
-              : 'border-[#d6cbb8] bg-white text-[#1e1914] hover:bg-[#fbf8f1]'
-          }`}
-        >
-          <Headphones className="h-4 w-4 shrink-0" />
-          <span>Any Call Tab Audio (Works With Headphones)</span>
-        </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={source === 'tab'}
+            disabled={isAnyActive || isTranscribingCall}
+            onClick={() => {
+              setSource('tab');
+              setError(null);
+              setTabNotice(null);
+            }}
+            className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs transition disabled:opacity-60 ${
+              source === 'tab'
+                ? 'border-blue-400 bg-blue-50 font-medium text-blue-900'
+                : 'border-stone-300 bg-white/70 font-medium text-stone-600 hover:bg-white hover:text-stone-900'
+            }`}
+          >
+            <Headphones className="h-3.5 w-3.5 shrink-0" />
+            <span>Call Tab Audio (Headphones)</span>
+          </button>
+        </div>
+        <p className="text-xs leading-relaxed text-[#574e42]">
+          {source === 'tab'
+            ? 'Works on Meet, Zoom, Teams, or WhatsApp Web — captures both voices locally.'
+            : 'Uses your microphone to caption a call on speakerphone with live Ask Next hints.'}
+        </p>
       </div>
 
       {/* ========================= SOURCE 1: MICROPHONE ========================= */}
