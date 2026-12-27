@@ -47,9 +47,11 @@ const ASSISTANT_SYSTEM_INSTRUCTION = [
   '- Answer strictly based on the provided chat and brief summary.',
   '- Never guess or invent deadlines, budgets, features, deliverables, or policies.',
   '- If the requested detail is not in the provided chat/brief, explicitly say "Not mentioned in chat".',
-  '- Keep `answer` concise and plain English (2–4 sentences max).',
+  '- When asked what is still missing or unclear, list EVERY missing/unclear item as crisp bullet points (`- Label: short detail`), covering hosting/domain, taxes/GST, content/photos owner, revisions, exact deadline, and advance/payment terms whenever they are missing or unclear.',
+  '- For other questions, keep `answer` concise and plain English (2–4 sentences max).',
   '- Preserve placeholders like [EMAIL_1], [PHONE_1], or [UPI_1] verbatim if referenced.',
   '- If a client reply makes sense, set `suggestedReply` to a polite, ready-to-send message matching the client language/tone (English or polite Hinglish) and set `tone` to "warm", "neutral", or "firm".',
+  '- CRITICAL COMPLETENESS RULE: Whenever `answer` lists missing or unclear items (e.g., for "What\'s still missing?"), `suggestedReply` MUST explicitly ask about ALL of those missing/unclear items (including hosting/domain, taxes/GST, content/photos owner, revisions, exact deadline, and advance/payment terms if listed) — never drop or skip any item. Use concise numbered points like (1), (2), (3)... so it stays natural and easy to read on WhatsApp.',
   '- If the question is internal-only (no reply needed), set `suggestedReply` to "" and `tone` to "none".',
   '- Return ONLY valid JSON matching the exact schema.',
 ].join('\n');
@@ -111,6 +113,123 @@ const defaultAssistantProposalFn: AssistantProposalFn = async ({
 
 const PART_SEPARATOR = '\n<<<BRIEFREADY_SEP_9F2A>>>\n';
 
+const MISSING_QUESTION_REGEX =
+  /\b(missing|unclear|pending|still\s+need|baaki|baki|left\s+to\s+confirm|before\s+(?:i\s+)?(?:send|quote)|gaps?|open\s+questions?|what(?:'s|\s+is)\s+(?:left|missing|unclear))\b/i;
+
+const HINGLISH_CUE_REGEX =
+  /\b(bhai|bhaiya|aap|aapke|aapka|karenge|karein|karna|kar\s+dein|chahiye|pehle|baad|dekh\s+lenge|bata|bhej|saath|mein|hain|hai|nahi|ya|abhi|jaldi|cheezein|confirm\s+kar)\b/i;
+
+interface QuoteTopicCheck {
+  pattern: RegExp;
+  coveredByReply: RegExp;
+  enPhrase: string;
+  hinglishPhrase: string;
+}
+
+const QUOTE_MISSING_TOPICS: QuoteTopicCheck[] = [
+  {
+    pattern: /\b(hosting|domain|\.in\b|\.com\b|server)\b/i,
+    coveredByReply: /\b(hosting|domain|server|\.in\b|\.com\b)\b/i,
+    enPhrase: 'who owns/pays for domain & hosting',
+    hinglishPhrase: 'domain & hosting kaun handle/pay karega',
+  },
+  {
+    pattern: /\b(gst|tax|taxes|tds)\b/i,
+    coveredByReply: /\b(gst|tax|taxes|tds)\b/i,
+    enPhrase: 'whether GST/taxes are extra',
+    hinglishPhrase: 'GST/taxes extra honge ya included',
+  },
+  {
+    pattern: /\b(content|photo|photos|copy|images?|assets?|text|logo|menu\s+list)\b/i,
+    coveredByReply: /\b(content|photo|photos|copy|images?|assets?|menu\s+(?:list|prices?)|text|logo)\b/i,
+    enPhrase: 'who provides content & photos',
+    hinglishPhrase: 'content/photos kaun share karega',
+  },
+  {
+    pattern: /\b(revisions?|revision\s+rounds?)\b/i,
+    coveredByReply: /\b(revisions?|rounds?|changes?)\b/i,
+    enPhrase: 'how many revision rounds are included',
+    hinglishPhrase: 'kitne revision rounds included honge',
+  },
+  {
+    pattern: /\b(deadline|delivery\s+date|launch\s+date|go-?live|exact\s+date|timeline)\b/i,
+    coveredByReply: /\b(deadline|delivery\s+date|launch\s+date|go-?live|exact\s+date|date|timeline|kab\s+tak)\b/i,
+    enPhrase: 'the exact delivery deadline',
+    hinglishPhrase: 'exact delivery date/deadline',
+  },
+  {
+    pattern: /\b(advance|payment\s+terms?|deposit|50%|milestone|budget|fee)\b/i,
+    coveredByReply: /\b(advance|payment|deposit|50%|milestone|budget|fee|upi)\b/i,
+    enPhrase: 'advance/payment terms (e.g. 50% advance)',
+    hinglishPhrase: 'advance/payment terms (jaise 50% advance)',
+  },
+];
+
+function extractOpenSummarySection(briefSummary: string): string {
+  const lines = briefSummary.split(/\r?\n/);
+  const captured: string[] = [];
+  let inOpenSection = false;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (/^(unclear|missing|open questions)\s*:/i.test(trimmed)) {
+      inOpenSection = true;
+      continue;
+    }
+    if (/^[A-Za-z][A-Za-z\s]+:\s*$/.test(trimmed)) {
+      inOpenSection = false;
+      continue;
+    }
+    if (inOpenSection && trimmed) {
+      captured.push(trimmed);
+    }
+  }
+  return captured.join('\n');
+}
+
+function joinNatural(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? '';
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`;
+}
+
+/**
+ * Deterministic safety net: when answering "what's still missing?" style
+ * questions, guarantees that every canonical missing/unclear topic mentioned
+ * in `answer` or `briefSummary` is explicitly asked about in `suggestedReply`.
+ */
+export function ensureCompleteSuggestedReply(params: {
+  question: string;
+  chatText: string;
+  briefSummary: string;
+  answer: string;
+  suggestedReply: string;
+}): string {
+  const reply = params.suggestedReply.trim();
+  if (!reply) return '';
+  if (!MISSING_QUESTION_REGEX.test(params.question)) return reply;
+
+  const openSummary = extractOpenSummarySection(params.briefSummary);
+  const evidence = `${params.answer}\n${openSummary}`;
+  const isHinglish =
+    HINGLISH_CUE_REGEX.test(params.chatText) || HINGLISH_CUE_REGEX.test(reply);
+
+  const dropped: string[] = [];
+  for (const topic of QUOTE_MISSING_TOPICS) {
+    if (topic.pattern.test(evidence) && !topic.coveredByReply.test(reply)) {
+      dropped.push(isHinglish ? topic.hinglishPhrase : topic.enPhrase);
+    }
+  }
+
+  if (dropped.length === 0) return reply;
+
+  const separator = /[.!?…]"?$/.test(reply) ? ' ' : '. ';
+  const addition = isHinglish
+    ? `Saath hi please yeh bhi confirm kar dein: ${joinNatural(dropped)}?`
+    : `Could you also confirm ${joinNatural(dropped)}?`;
+
+  return `${reply}${separator}${addition}`;
+}
+
 /**
  * Masks PII across chatText, briefSummary, and question in one shared pass
  * before sending to Gemini, then restores any masked tokens locally.
@@ -136,7 +255,14 @@ export async function runAssistantPipeline(
   });
 
   const answer = unmaskPII(proposal.answer.trim(), tokenMap);
-  const suggestedReply = unmaskPII(proposal.suggestedReply.trim(), tokenMap);
+  const rawSuggestedReply = unmaskPII(proposal.suggestedReply.trim(), tokenMap);
+  const suggestedReply = ensureCompleteSuggestedReply({
+    question,
+    chatText,
+    briefSummary,
+    answer,
+    suggestedReply: rawSuggestedReply,
+  });
   const tone: AssistantTone = suggestedReply ? proposal.tone : 'none';
 
   return AssistantResponseSchema.parse({

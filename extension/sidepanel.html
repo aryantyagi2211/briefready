@@ -7,382 +7,556 @@
     <link rel="stylesheet" href="sidepanel.css" />
   </head>
   <body>
-    <header class="sp-header">
-      <span class="tape-strip header-tape" aria-hidden="true"></span>
-      <div class="sp-brand">
-        <img
-          src="icons/icon48.png"
-          alt="BriefReady"
-          class="sp-logo-img"
-          width="30"
-          height="30"
-        />
-        <div>
-          <h1>BriefReady</h1>
-          <p class="sp-subtitle">Active-tab only · Zero scraping</p>
+    <div class="sp-shell">
+      <!-- SHARED HEADER (Tabs 1-4) -->
+      <header id="main-header" class="sp-header">
+        <div class="sp-brand">
+          <div class="sp-logo-box" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12.5L9.5 17L19 7" />
+            </svg>
+          </div>
+          <span class="sp-brand-title">BriefReady</span>
         </div>
-      </div>
-      <div class="header-actions">
-        <span id="header-sync-badge" class="sync-badge" hidden>
-          <span class="sync-dot" aria-hidden="true"></span>
-          <span id="header-sync-text">Synced</span>
-        </span>
+
+        <div class="header-actions">
+          <button
+            type="button"
+            id="header-status-pill"
+            class="status-pill status-pill-muted"
+            title="Open Workspace Sync"
+          >
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="header-status-text">Not synced</span>
+          </button>
+          <button
+            type="button"
+            id="open-sync-btn"
+            class="icon-btn"
+            aria-label="Workspace Sync"
+            title="Workspace Sync"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+              <path d="M16 16h5v5" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- VIEW 5 HEADER (Workspace Sync) -->
+      <header id="sync-header" class="sp-header sp-header-sync" hidden>
         <button
           type="button"
-          id="settings-toggle"
-          class="btn btn-ghost btn-sm"
-          aria-expanded="false"
-          aria-controls="settings-panel"
+          id="sync-back-btn"
+          class="back-btn"
+          aria-label="Back to main tabs"
         >
-          Settings
+          <span aria-hidden="true">←</span>
+          <span>Back</span>
         </button>
-      </div>
-    </header>
+        <h1 class="sp-brand-title">Workspace Sync</h1>
+      </header>
 
-    <section id="settings-panel" class="card settings-card" hidden>
-      <div class="field">
-        <label for="api-base-url">API Base URL</label>
-        <input
-          type="url"
-          id="api-base-url"
-          placeholder="https://usebriefready.vercel.app"
-          autocomplete="off"
-        />
-        <div class="chip-row">
-          <button type="button" id="preset-prod" class="chip">Production</button>
-          <button type="button" id="preset-local" class="chip">Localhost:3000</button>
-        </div>
-      </div>
-
-      <div class="divider"></div>
-
-      <div class="field">
-        <div class="row-between">
-          <label for="ws-handle">My Briefs Workspace Key (optional)</label>
-          <span id="ws-status" class="badge badge-muted">Not connected</span>
-        </div>
-        <input
-          type="text"
-          id="ws-handle"
-          placeholder="Handle (case-sensitive, e.g. Aryan)"
-          autocomplete="off"
-        />
-        <input
-          type="password"
-          id="ws-pin"
-          placeholder="PIN (4–24 chars — never stored locally)"
-          autocomplete="off"
-        />
-        <div class="btn-row">
-          <button type="button" id="ws-connect-btn" class="btn btn-secondary btn-sm">
-            Connect Workspace
+      <!-- SHARED 4-TAB SEGMENTED BAR -->
+      <nav id="main-tabs" class="tabs-wrap" aria-label="BriefReady Tabs">
+        <div role="tablist" class="tabs">
+          <button
+            type="button"
+            role="tab"
+            id="tab-chat"
+            aria-selected="true"
+            aria-controls="panel-chat"
+            class="tab active"
+          >
+            Chat
           </button>
-          <button type="button" id="ws-signout-btn" class="btn btn-ghost btn-sm" hidden>
-            Disconnect
+          <button
+            type="button"
+            role="tab"
+            id="tab-report"
+            aria-selected="false"
+            aria-controls="panel-report"
+            class="tab"
+          >
+            Report
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-scope"
+            aria-selected="false"
+            aria-controls="panel-scope"
+            class="tab"
+          >
+            Scope
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-copilot"
+            aria-selected="false"
+            aria-controls="panel-copilot"
+            class="tab"
+          >
+            Co-Pilot
           </button>
         </div>
-        <p id="ws-msg" class="hint"></p>
-      </div>
-    </section>
+      </nav>
 
-    <nav class="tabs" role="tablist" aria-label="BriefReady modes">
-      <button
-        type="button"
-        role="tab"
-        id="tab-intake"
-        aria-selected="true"
-        class="tab active"
-      >
-        Live Brief
-      </button>
-      <button
-        type="button"
-        role="tab"
-        id="tab-report"
-        aria-selected="false"
-        class="tab"
-      >
-        Report
-      </button>
-      <button
-        type="button"
-        role="tab"
-        id="tab-scope"
-        aria-selected="false"
-        class="tab"
-      >
-        Scope Guard
-      </button>
-      <button
-        type="button"
-        role="tab"
-        id="tab-copilot"
-        aria-selected="false"
-        class="tab"
-      >
-        Co-Pilot
-      </button>
-    </nav>
-
-    <main class="sp-main">
-      <div id="global-toast" class="toast" role="status" hidden></div>
-      <div id="session-expired-banner" class="alert alert-amber" role="alert" hidden>
-        <div class="row-between">
-          <strong>Session expired — reconnect in Settings</strong>
-          <button type="button" id="session-reconnect-btn" class="chip">Open Settings</button>
-        </div>
-      </div>
-      <div id="load-brief-bar" class="card load-brief-bar" hidden>
-        <div class="row-between">
-          <label for="saved-brief-select">Load Existing Brief ▾</label>
-          <button type="button" id="refresh-briefs-btn" class="chip">Refresh</button>
-        </div>
-        <select id="saved-brief-select" class="brief-select">
-          <option value="">Choose a brief from My Briefs…</option>
-        </select>
-      </div>
-      <div id="extra-ask-banner" class="alert alert-amber" role="status" hidden>
-        <div class="row-between">
-          <strong>Possible extra ask detected</strong>
-          <button type="button" id="extra-ask-dismiss" class="chip">Dismiss</button>
-        </div>
-        <p id="extra-ask-preview" class="hint"></p>
-        <button type="button" id="extra-ask-check-btn" class="btn btn-secondary btn-sm">
-          Check in Scope Guard →
-        </button>
-      </div>
-      <div id="global-error" class="alert alert-error" role="alert" hidden></div>
-
-      <!-- TAB 1: LIVE BRIEF INTAKE -->
-      <section id="panel-intake" class="panel" role="tabpanel" aria-labelledby="tab-intake">
-        <div class="card card-taped">
-          <span class="tape-strip card-tape" aria-hidden="true"></span>
-          <div class="btn-row">
-            <button type="button" id="read-chat-btn" class="btn btn-primary">
-              Read Active Chat
-            </button>
-            <button type="button" id="load-sample-btn" class="btn btn-secondary btn-sm">
-              Load Sample
+      <!-- NON-BLOCKING GLOBAL ALERTS -->
+      <div id="banner-stack" class="banner-stack">
+        <div id="global-toast" class="toast" role="status" hidden></div>
+        <div id="session-expired-banner" class="alert alert-amber" role="alert" hidden>
+          <div class="row-between row-wrap">
+            <span class="alert-title">Website session expired or signed out.</span>
+            <button type="button" id="session-open-sync-btn" class="mini-btn mini-btn-amber">
+              Open Sync
             </button>
           </div>
+        </div>
+        <div id="global-error" class="alert alert-error" role="alert" hidden></div>
+      </div>
 
-          <div class="row-between">
-            <label class="toggle-row" for="live-watch-toggle">
-              <input type="checkbox" id="live-watch-toggle" />
-              <span>Live Watch (15s)</span>
-            </label>
-            <span id="live-diff-badge" class="badge badge-muted" hidden>No new messages</span>
+      <!-- ================================================================ -->
+      <!-- TAB 1: CHAT                                                      -->
+      <!-- ================================================================ -->
+      <main id="panel-chat" role="tabpanel" aria-labelledby="tab-chat" class="view-panel">
+        <!-- Opt-In Site Reader Bar -->
+        <div class="paper-card reader-bar">
+          <span id="site-pill" class="status-pill status-pill-muted">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="site-pill-text">Paste or Open Chat</span>
+          </span>
+
+          <div class="reader-controls">
+            <button
+              type="button"
+              id="live-watch-toggle"
+              class="watch-pill"
+              aria-pressed="false"
+            >
+              <span class="watch-dot" aria-hidden="true"></span>
+              <span>Live Watch</span>
+            </button>
+            <button type="button" id="pause-read-btn" class="mini-btn">
+              <svg id="pause-read-icon" class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="6 3 20 12 6 21 6 3" />
+              </svg>
+              <span id="pause-read-label">Read Active Tab</span>
+            </button>
           </div>
-          <p id="source-meta" class="hint">
-            Works on WhatsApp Web, Gmail, LinkedIn Messaging, or paste text below.
-          </p>
+        </div>
 
-          <div class="field">
-            <label for="chat-input">Client request text (EN / Hinglish)</label>
-            <textarea
-              id="chat-input"
-              rows="7"
-              maxlength="8000"
-              placeholder="Click Read Active Chat or paste a client message here..."
-            ></textarea>
-            <div class="row-between">
-              <span class="hint">PII is masked before AI analysis.</span>
-              <span id="chat-count" class="mono hint">0 / 8,000</span>
+        <!-- Saved Chat Quick-Switcher Chips (LRU) -->
+        <div id="saved-chats-row" class="chips-scroll" aria-label="Saved chats"></div>
+
+        <!-- Live Thread Preview Card -->
+        <section class="paper-card card-taped thread-card">
+          <span class="masking-tape" aria-hidden="true"></span>
+
+          <div class="row-between row-wrap">
+            <span class="card-heading">Live Thread Preview</span>
+            <div class="pill-group">
+              <span id="chat-vague-pill" class="badge badge-amber" hidden>0 vague</span>
+              <span id="chat-extra-pill" class="badge badge-rose" hidden>Extra ask</span>
+              <button
+                type="button"
+                id="toggle-raw-edit-btn"
+                class="text-btn"
+                aria-expanded="false"
+              >
+                Edit / Paste
+              </button>
             </div>
           </div>
 
-          <button type="button" id="analyze-btn" class="btn btn-accent btn-full">
-            Analyze Request →
-          </button>
+          <div id="thread-preview" class="thread-preview">
+            <p class="empty-hint">
+              Click <strong>Read Active Tab</strong> on WhatsApp Web, Gmail, or LinkedIn — or tap <strong>Edit / Paste</strong> to enter client messages.
+            </p>
+          </div>
 
-          <div class="row-between intake-subfooter">
-            <button type="button" id="clear-chat-btn" class="btn btn-ghost btn-sm">
-              Clear Saved Chat
+          <div id="raw-editor-wrap" class="raw-editor-wrap" hidden>
+            <textarea
+              id="chat-input"
+              rows="5"
+              maxlength="8000"
+              placeholder="Paste client messages here (EN / Hinglish)..."
+              aria-label="Client chat text"
+            ></textarea>
+            <div class="row-between row-wrap">
+              <span class="muted-xs">PII masked before AI analysis.</span>
+              <div class="pill-group">
+                <button type="button" id="load-sample-btn" class="text-btn">Sample</button>
+                <button type="button" id="clear-chat-btn" class="text-btn text-btn-danger">Clear</button>
+                <span id="chat-count" class="mono-xs">0 / 8,000</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Dismissible Extra-Ask Alert Strip -->
+        <div id="extra-ask-banner" class="alert alert-amber" role="status" hidden>
+          <div class="row-between">
+            <span class="alert-title">Extra-Ask Detected</span>
+            <button
+              type="button"
+              id="extra-ask-dismiss"
+              class="icon-btn-xs"
+              aria-label="Dismiss alert"
+            >
+              ×
+            </button>
+          </div>
+          <p id="extra-ask-preview" class="alert-body"></p>
+          <button type="button" id="extra-ask-check-btn" class="mini-btn mini-btn-amber">
+            Check in Scope →
+          </button>
+        </div>
+
+        <!-- Bottom Action Bar -->
+        <div class="bottom-actions">
+          <button type="button" id="analyze-btn" class="btn btn-cobalt btn-lg btn-full">
+            Analyze Chat →
+          </button>
+          <div class="grid-2">
+            <button type="button" id="load-existing-btn" class="btn btn-outline btn-md">
+              Load Existing Brief
             </button>
             <a
               href="https://usebriefready.vercel.app"
               target="_blank"
               rel="noopener noreferrer"
-              class="voice-handoff-link"
+              class="btn btn-outline btn-md btn-link"
             >
-              Voice Note / Live Call ↗
+              Voice Note ↗
             </a>
           </div>
         </div>
-      </section>
+      </main>
 
-      <!-- TAB 2: REPORT VIEW -->
-      <section id="panel-report" class="panel" role="tabpanel" aria-labelledby="tab-report" hidden>
-        <div id="report-empty" class="card hint-card">
-          Analyze a client chat in <strong>Live Brief</strong> to view the verified report here.
-        </div>
-
-        <div id="report-content" class="stack" hidden>
-          <div class="card card-taped">
-            <span class="tape-strip card-tape" aria-hidden="true"></span>
-            <div class="row-between">
-              <span class="section-title">Brief Readiness</span>
-              <span id="readiness-pct" class="badge badge-blue">0%</span>
-            </div>
-            <div class="progress-track">
-              <div id="readiness-bar" class="progress-fill"></div>
-            </div>
-            <p id="readiness-summary" class="hint"></p>
-            <button type="button" id="create-brief-btn" class="btn btn-accent btn-full">
-              Create Agreed Brief
-            </button>
-            <div id="session-links" class="link-box" hidden></div>
-          </div>
-
-          <div id="vague-card" class="card" hidden>
-            <h2 class="section-title">Vague Terms Flagged</h2>
-            <div id="vague-list" class="chip-row"></div>
-          </div>
-
-          <div class="card">
-            <h2 class="section-title">Confirmed <span id="count-confirmed" class="pill pill-green">0</span></h2>
-            <ul id="list-confirmed" class="item-list"></ul>
-          </div>
-
-          <div class="card">
-            <h2 class="section-title">Unclear <span id="count-unclear" class="pill pill-amber">0</span></h2>
-            <ul id="list-unclear" class="item-list"></ul>
-          </div>
-
-          <div class="card">
-            <h2 class="section-title">Missing <span id="count-missing" class="pill pill-rose">0</span></h2>
-            <ul id="list-missing" class="item-list"></ul>
-          </div>
-
-          <div class="card">
-            <h2 class="section-title">Suggested Questions to Ask</h2>
-            <ul id="list-questions" class="item-list"></ul>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB 3: SCOPE GUARD -->
-      <section id="panel-scope" class="panel" role="tabpanel" aria-labelledby="tab-scope" hidden>
-        <div class="card">
-          <p id="scope-prereq" class="hint">
-            Tip: Analyze a brief first so Scope Guard can compare new asks against it.
-          </p>
-          <div class="field">
-            <label for="scope-input">Latest client follow-up / “small change” ask</label>
-            <textarea
-              id="scope-input"
-              rows="4"
-              maxlength="8000"
-              placeholder="e.g. Can we also add live delivery rider tracking inside the same budget?"
-            ></textarea>
-          </div>
-          <div class="btn-row">
-            <button type="button" id="scope-read-btn" class="btn btn-secondary btn-sm">
-              Read Active Chat
-            </button>
-            <button type="button" id="scope-check-btn" class="btn btn-accent">
-              Check Scope →
-            </button>
-          </div>
-        </div>
-
-        <div id="scope-results" class="stack" hidden>
-          <div id="scope-verdict-banner" class="badge-banner"></div>
-          <div id="scope-co-card" class="card" hidden>
-            <div class="row-between">
-              <span class="section-title">Change Order Action</span>
-              <button type="button" id="scope-co-open-builder" class="chip" hidden>
-                Open Change Order Builder ↗
-              </button>
-            </div>
-            <p id="scope-co-hint" class="hint"></p>
-            <div class="btn-row">
-              <button type="button" id="scope-co-quick-toggle" class="btn btn-primary btn-sm" hidden>
-                Quick Change Order
-              </button>
-              <button type="button" id="scope-co-save-brief-btn" class="btn btn-secondary btn-sm" hidden>
-                Save Brief to Create Change Order →
-              </button>
-            </div>
-            <div id="scope-co-form" class="field co-form" hidden>
-              <input type="text" id="co-title" maxlength="200" placeholder="Change-order title" />
-              <div class="co-grid">
-                <select id="co-currency" class="brief-select" aria-label="Currency">
-                  <option value="INR">INR ₹</option>
-                  <option value="USD">USD $</option>
-                </select>
-                <input type="number" id="co-hours" min="0.5" max="1000" step="0.5" value="4" placeholder="Hours" aria-label="Hours" />
-                <input type="number" id="co-rate" min="0" max="1000000" value="1500" placeholder="Rate" aria-label="Hourly rate" />
-              </div>
-              <div class="co-grid-2">
-                <input type="number" id="co-tax" min="0" max="100" step="0.5" value="0" placeholder="GST / Tax %" aria-label="Tax percent" />
-                <input type="number" id="co-shift" min="0" max="365" step="1" value="2" placeholder="+Days" aria-label="Delivery shift days" />
-              </div>
-              <button type="button" id="co-create-btn" class="btn btn-accent btn-sm">
-                Create /co Approval Link
-              </button>
-            </div>
-            <div id="scope-co-link-box" class="link-box" hidden></div>
-          </div>
-          <div id="scope-asks" class="stack"></div>
-          <div id="scope-replies" class="stack"></div>
-        </div>
-      </section>
-      <!-- TAB 4: ASK CO-PILOT -->
-      <section id="panel-copilot" class="panel" role="tabpanel" aria-labelledby="tab-copilot" hidden>
-        <div class="card">
-          <div class="row-between">
-            <span class="section-title">Ask Co-Pilot</span>
-            <button type="button" id="copilot-clear-btn" class="chip" hidden>Clear</button>
-          </div>
-          <p id="copilot-context" class="hint">
-            Uses your loaded chat text (PII masked before AI). Never sends replies automatically.
-          </p>
-          <div class="chip-row" aria-label="Quick prompts">
-            <button
-              type="button"
-              class="chip copilot-chip"
-              data-question="What's still missing?"
-            >
-              What&apos;s still missing?
-            </button>
-            <button
-              type="button"
-              class="chip copilot-chip"
-              data-question="Summarize agreed scope"
-            >
-              Summarize agreed scope
-            </button>
-            <button
-              type="button"
-              class="chip copilot-chip"
-              data-question="Draft polite 50% advance reply"
-            >
-              Draft polite 50% advance reply
-            </button>
-          </div>
-
-          <div class="field">
-            <label for="copilot-input">Ask about this client chat</label>
-            <textarea
-              id="copilot-input"
-              rows="2"
-              maxlength="1000"
-              placeholder="Ask about this client chat…"
-            ></textarea>
-          </div>
-          <button type="button" id="copilot-ask-btn" class="btn btn-accent btn-full">
-            Ask →
+      <!-- ================================================================ -->
+      <!-- TAB 2: REPORT                                                    -->
+      <!-- ================================================================ -->
+      <section id="panel-report" role="tabpanel" aria-labelledby="tab-report" class="view-panel" hidden>
+        <div id="report-empty" class="paper-card empty-card">
+          <p class="card-heading">No brief analyzed yet</p>
+          <p class="muted-sm">Read or paste a client chat in <strong>Chat</strong> and tap <strong>Analyze Chat →</strong> to generate a quote-ready report.</p>
+          <button type="button" id="report-go-chat-btn" class="btn btn-cobalt btn-md">
+            Go to Chat
           </button>
         </div>
 
-        <div id="copilot-thread" class="copilot-thread" aria-live="polite"></div>
-      </section>
-    </main>
+        <div id="report-content" class="stack" hidden>
+          <!-- Readiness Summary Card -->
+          <div class="paper-card card-taped">
+            <span class="masking-tape" aria-hidden="true"></span>
+            <div class="readiness-head">
+              <span id="readiness-pct" class="readiness-score">0% Ready</span>
+              <span id="readiness-title" class="readiness-label">Active Brief</span>
+            </div>
+            <p id="readiness-summary" class="muted-sm">0 key details missing before quoting</p>
+            <div class="progress-track" aria-label="Brief readiness progress">
+              <div id="readiness-bar" class="progress-fill"></div>
+            </div>
+          </div>
 
-    <footer class="sp-footer">
-      Working project record, not legal advice. Never sends messages automatically.
-    </footer>
+          <!-- Confirmed Card (Mint) -->
+          <section class="paper-card bucket-card">
+            <div class="row-between">
+              <span id="badge-confirmed" class="status-pill status-pill-green">Confirmed (0)</span>
+            </div>
+            <ul id="list-confirmed" class="bucket-list"></ul>
+          </section>
+
+          <!-- Unclear / Vague Card (Amber) -->
+          <section class="paper-card bucket-card">
+            <div class="row-between">
+              <span id="badge-unclear" class="status-pill status-pill-amber">Unclear / Vague (0)</span>
+            </div>
+            <div id="chips-unclear" class="tag-wrap"></div>
+            <ul id="list-unclear" class="bucket-list"></ul>
+          </section>
+
+          <!-- Missing Card (Pink) -->
+          <section class="paper-card bucket-card">
+            <div class="row-between">
+              <span id="badge-missing" class="status-pill status-pill-rose">Missing (0)</span>
+            </div>
+            <div id="chips-missing" class="tag-wrap"></div>
+            <ul id="list-missing" class="bucket-list"></ul>
+          </section>
+
+          <!-- Shareable Client Link Card -->
+          <section class="paper-card link-card">
+            <div class="row-between row-wrap">
+              <span class="card-heading">Shareable Client Link</span>
+              <span id="report-link-slug" class="mono-xs">Not saved yet</span>
+            </div>
+            <div class="grid-2">
+              <button type="button" id="report-copy-link-btn" class="btn btn-outline btn-md">
+                <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                </svg>
+                <span>Copy Link</span>
+              </button>
+              <button type="button" id="report-open-brief-btn" class="btn btn-outline btn-md">
+                Open Full Brief ↗
+              </button>
+            </div>
+            <button type="button" id="report-send-followup-btn" class="btn btn-cobalt btn-md btn-full">
+              Send Follow-up to Chat
+            </button>
+          </section>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- TAB 3: SCOPE                                                     -->
+      <!-- ================================================================ -->
+      <section id="panel-scope" role="tabpanel" aria-labelledby="tab-scope" class="view-panel" hidden>
+        <!-- Scope Guard Alert Card -->
+        <section class="paper-card card-taped">
+          <span class="masking-tape" aria-hidden="true"></span>
+          <div class="row-between row-wrap">
+            <span class="card-heading">Scope Guard Alert</span>
+            <span id="scope-verdict-pill" class="badge badge-muted">Ready to Check</span>
+          </div>
+          <p id="scope-quote-preview" class="scope-quote" hidden></p>
+          <p id="scope-reason-text" class="muted-sm">
+            Paste or read a client's latest extra ask below to compare it against your active brief.
+          </p>
+
+          <div class="field-group">
+            <textarea
+              id="scope-input"
+              rows="2"
+              maxlength="8000"
+              placeholder='e.g. "Also add online payment gateway"'
+              aria-label="Client follow-up request"
+            ></textarea>
+            <div class="grid-2">
+              <button type="button" id="scope-read-btn" class="btn btn-outline btn-sm">
+                Read Active Tab
+              </button>
+              <button type="button" id="scope-check-btn" class="btn btn-cobalt btn-sm">
+                Check Scope →
+              </button>
+            </div>
+          </div>
+
+          <div id="scope-replies" class="stack-sm" hidden></div>
+        </section>
+
+        <!-- Inline Change-Order Composer -->
+        <section class="paper-card">
+          <div class="row-between">
+            <span class="card-heading">Change-Order Composer</span>
+            <select id="co-currency" class="currency-select" aria-label="Currency">
+              <option value="INR">INR ₹</option>
+              <option value="USD">USD $</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="co-desc" class="field-label">Description</label>
+            <input
+              type="text"
+              id="co-desc"
+              maxlength="200"
+              placeholder="Add Razorpay / UPI online payment gateway"
+            />
+          </div>
+
+          <div class="grid-3">
+            <div class="field-group">
+              <label for="co-fee" id="co-fee-label" class="field-label">Extra Fee (₹)</label>
+              <input type="number" id="co-fee" min="0" max="10000000" step="100" value="6000" class="mono-input" />
+            </div>
+            <div class="field-group">
+              <label for="co-gst" class="field-label">GST %</label>
+              <input type="number" id="co-gst" min="0" max="100" step="0.5" value="18" class="mono-input" />
+            </div>
+            <div class="field-group">
+              <label for="co-days" class="field-label">Extra Days</label>
+              <input type="number" id="co-days" min="0" max="365" step="1" value="5" class="mono-input" />
+            </div>
+          </div>
+
+          <div class="total-strip">
+            <span class="total-label">Estimated Total</span>
+            <strong id="co-total-display" class="total-value">Total: ₹7,080 (+₹1,080 GST)</strong>
+          </div>
+
+          <button type="button" id="co-create-btn" class="btn btn-cobalt btn-md btn-full">
+            Create Change Order Link
+          </button>
+
+          <div id="co-created-box" class="created-link-box" hidden></div>
+        </section>
+
+        <!-- Pending & Approved List -->
+        <section class="paper-card">
+          <div class="row-between">
+            <span class="card-heading">Pending &amp; Approved</span>
+            <button type="button" id="co-refresh-btn" class="text-btn" hidden>Refresh</button>
+          </div>
+          <div id="co-list" class="stack-sm">
+            <p class="empty-hint">No change orders yet for this brief.</p>
+          </div>
+        </section>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- TAB 4: CO-PILOT (Chat-First)                                     -->
+      <!-- ================================================================ -->
+      <section id="panel-copilot" role="tabpanel" aria-labelledby="tab-copilot" class="view-panel view-copilot" hidden>
+        <!-- Top Mode Toggle + Consent Pill -->
+        <div class="copilot-topbar">
+          <div class="mode-toggle" role="group" aria-label="Co-Pilot draft mode">
+            <button type="button" id="mode-ask" class="mode-btn active" aria-pressed="true">
+              <span class="mode-dot" aria-hidden="true"></span>
+              <span>Ask First</span>
+            </button>
+            <button type="button" id="mode-auto" class="mode-btn" aria-pressed="false">
+              <span>Auto-Insert Draft</span>
+            </button>
+          </div>
+          <span class="never-pill">Never auto-sends</span>
+        </div>
+
+        <!-- Scrollable Message Stream -->
+        <div id="copilot-stream" class="copilot-stream" aria-live="polite"></div>
+
+        <!-- Bottom-Pinned Composer -->
+        <div class="copilot-footer">
+          <div class="chips-scroll" aria-label="Quick prompts">
+            <button type="button" class="quick-chip" data-question="What's still missing before I quote?">
+              What&apos;s missing?
+            </button>
+            <button type="button" class="quick-chip" data-question="Summarize agreed scope">
+              Summarize scope
+            </button>
+            <button type="button" class="quick-chip" data-question="Draft a polite message asking for 50% advance">
+              Ask 50% advance
+            </button>
+          </div>
+
+          <form id="copilot-form" class="copilot-form">
+            <input
+              type="text"
+              id="copilot-input"
+              maxlength="1000"
+              placeholder="Ask Co-Pilot about this chat…"
+              aria-label="Ask Co-Pilot about this chat"
+              autocomplete="off"
+            />
+            <button
+              type="submit"
+              id="copilot-send-btn"
+              class="send-circle-btn"
+              aria-label="Send message"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 19V5" />
+                <path d="m5 12 7-7 7 7" />
+              </svg>
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- VIEW 5: WORKSPACE SYNC (Sub-View Only)                           -->
+      <!-- ================================================================ -->
+      <section id="panel-sync" class="view-panel" hidden>
+        <!-- Top Sync Status Card -->
+        <section class="paper-card card-taped">
+          <span class="masking-tape" aria-hidden="true"></span>
+          <div class="row-between row-wrap">
+            <span id="sync-status-pill" class="status-pill status-pill-muted">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="sync-status-text">Not synced</span>
+            </span>
+            <span id="sync-count-label" class="muted-xs">0 briefs synced</span>
+          </div>
+
+          <p class="sync-heading">Auto-synced with usebriefready.vercel.app</p>
+
+          <button type="button" id="sync-now-btn" class="btn btn-cobalt btn-md btn-full">
+            <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+              <path d="M16 16h5v5" />
+            </svg>
+            <span id="sync-now-label">Sync Now</span>
+          </button>
+
+          <p class="muted-xs">Uses your active BriefReady website session automatically.</p>
+          <p id="sync-inline-msg" class="muted-xs" hidden></p>
+        </section>
+
+        <!-- Collapsed Switch Account / PIN Fallback -->
+        <section class="paper-card accordion-card">
+          <button
+            type="button"
+            id="toggle-pin-row"
+            class="accordion-trigger"
+            aria-expanded="false"
+            aria-controls="pin-fallback-body"
+          >
+            <span class="card-heading">Switch Account / PIN</span>
+            <svg id="pin-chevron" class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          <div id="pin-fallback-body" class="accordion-body" hidden>
+            <input
+              type="text"
+              id="ws-handle"
+              placeholder="Handle (case-sensitive, e.g. Aryan)"
+              aria-label="Workspace handle"
+              autocomplete="off"
+            />
+            <input
+              type="password"
+              id="ws-pin"
+              maxlength="24"
+              placeholder="PIN (4–24 chars — never stored locally)"
+              aria-label="Workspace PIN"
+              autocomplete="off"
+            />
+            <div class="grid-2">
+              <button type="button" id="ws-connect-btn" class="btn btn-ink btn-sm">
+                Connect Account
+              </button>
+              <button type="button" id="ws-signout-btn" class="btn btn-danger-outline btn-sm" hidden>
+                Sign Out
+              </button>
+            </div>
+            <p id="ws-msg" class="muted-xs"></p>
+          </div>
+        </section>
+
+        <!-- Scrollable My Briefs List -->
+        <section class="briefs-section">
+          <div class="row-between">
+            <h2 class="eyebrow-heading">My Briefs</h2>
+            <span id="briefs-updated-label" class="muted-xs">Latest briefs</span>
+          </div>
+          <div id="my-briefs-list" class="briefs-list">
+            <div class="paper-card empty-card">
+              <p class="muted-sm">Sign in on <strong>usebriefready.vercel.app</strong> and tap <strong>Sync Now</strong> to load your briefs here.</p>
+            </div>
+          </div>
+        </section>
+      </section>
+    </div>
 
     <script src="sidepanel.js"></script>
   </body>
