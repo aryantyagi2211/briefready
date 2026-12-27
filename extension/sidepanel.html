@@ -108,16 +108,48 @@
 
       <!-- NON-BLOCKING GLOBAL ALERTS -->
       <div id="banner-stack" class="banner-stack">
-        <div id="global-toast" class="toast" role="status" hidden></div>
+        <div id="global-toast" class="toast" role="status" hidden>
+          <span id="global-toast-text" class="alert-text"></span>
+          <button
+            type="button"
+            id="toast-dismiss-btn"
+            class="banner-close-btn"
+            aria-label="Dismiss message"
+          >
+            ×
+          </button>
+        </div>
         <div id="session-expired-banner" class="alert alert-amber" role="alert" hidden>
-          <div class="row-between row-wrap">
-            <span class="alert-title">Website session expired or signed out.</span>
-            <button type="button" id="session-open-sync-btn" class="mini-btn mini-btn-amber">
-              Open Sync
+          <div class="alert-row">
+            <span class="alert-title alert-text">Website session expired or signed out.</span>
+            <div class="alert-actions">
+              <button type="button" id="session-open-sync-btn" class="mini-btn mini-btn-amber">
+                Open Sync
+              </button>
+              <button
+                type="button"
+                id="session-dismiss-btn"
+                class="banner-close-btn"
+                aria-label="Dismiss message"
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        </div>
+        <div id="global-error" class="alert alert-error" role="alert" hidden>
+          <div class="alert-row">
+            <span id="global-error-text" class="alert-text"></span>
+            <button
+              type="button"
+              id="error-dismiss-btn"
+              class="banner-close-btn"
+              aria-label="Dismiss message"
+            >
+              ×
             </button>
           </div>
         </div>
-        <div id="global-error" class="alert alert-error" role="alert" hidden></div>
       </div>
 
       <!-- ================================================================ -->
@@ -126,28 +158,39 @@
       <main id="panel-chat" role="tabpanel" aria-labelledby="tab-chat" class="view-panel">
         <!-- Opt-In Site Reader Bar -->
         <div class="paper-card reader-bar">
-          <span id="site-pill" class="status-pill status-pill-muted">
-            <span class="status-dot" aria-hidden="true"></span>
-            <span id="site-pill-text">Paste or Open Chat</span>
-          </span>
+          <div class="reader-top-row">
+            <span id="site-pill" class="status-pill status-pill-muted">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="site-pill-text">Paste or Open Chat</span>
+            </span>
 
-          <div class="reader-controls">
-            <button
-              type="button"
-              id="live-watch-toggle"
-              class="watch-pill"
-              aria-pressed="false"
-            >
-              <span class="watch-dot" aria-hidden="true"></span>
-              <span>Live Watch</span>
-            </button>
-            <button type="button" id="pause-read-btn" class="mini-btn">
-              <svg id="pause-read-icon" class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polygon points="6 3 20 12 6 21 6 3" />
-              </svg>
-              <span id="pause-read-label">Read Active Tab</span>
-            </button>
+            <div class="reader-controls">
+              <button
+                type="button"
+                id="live-watch-toggle"
+                class="watch-pill"
+                aria-pressed="false"
+                title="Live Watch: Auto-checks this open chat for new asks"
+              >
+                <span class="watch-dot" aria-hidden="true"></span>
+                <span>Live Watch</span>
+              </button>
+              <button
+                type="button"
+                id="pause-read-btn"
+                class="mini-btn"
+                title="Read Active Tab: One-time snapshot of this chat"
+              >
+                <svg id="pause-read-icon" class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="6 3 20 12 6 21 6 3" />
+                </svg>
+                <span id="pause-read-label">Read Active Tab</span>
+              </button>
+            </div>
           </div>
+          <p id="reader-micro-hint" class="reader-micro-hint">
+            Read Active Tab: one-time snapshot · Live Watch: auto-checks this open chat for new asks
+          </p>
         </div>
 
         <!-- Saved Chat Quick-Switcher Chips (LRU) -->
@@ -162,6 +205,15 @@
             <div class="pill-group">
               <span id="chat-vague-pill" class="badge badge-amber" hidden>0 vague</span>
               <span id="chat-extra-pill" class="badge badge-rose" hidden>Extra ask</span>
+              <button
+                type="button"
+                id="swap-roles-btn"
+                class="swap-roles-btn"
+                title="Flip Client and You labels in this thread"
+                hidden
+              >
+                Swap Client/You
+              </button>
               <button
                 type="button"
                 id="toggle-raw-edit-btn"

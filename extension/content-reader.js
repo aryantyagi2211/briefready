@@ -82,12 +82,18 @@
       const messageBody = dedupedParts.join(' ').trim();
       if (!messageBody || isNoiseLine(messageBody)) continue;
 
+      const dataIdAttr =
+        node.getAttribute('data-id') ||
+        (keyNode !== node ? keyNode.getAttribute('data-id') : '') ||
+        '';
       const isOut =
         node.classList.contains('message-out') ||
-        Boolean(node.closest('.message-out'));
+        Boolean(node.closest('.message-out')) ||
+        /^true_/i.test(dataIdAttr);
       const isIn =
         node.classList.contains('message-in') ||
-        Boolean(node.closest('.message-in'));
+        Boolean(node.closest('.message-in')) ||
+        /^false_/i.test(dataIdAttr);
 
       const prePlainEl =
         node.querySelector('[data-pre-plain-text]') ||
@@ -140,7 +146,17 @@
     return stripNoiseLines(clone.innerText || clone.textContent);
   }
 
+  function getGmailSelfEmail() {
+    const accountBtn = document.querySelector(
+      'a[aria-label*="Google Account:"], a[aria-label*="@"]'
+    );
+    const label = accountBtn ? String(accountBtn.getAttribute('aria-label') || '') : '';
+    const match = label.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
+    return match ? match[1].toLowerCase() : '';
+  }
+
   function readGmail() {
+    const selfEmail = getGmailSelfEmail();
     const wrappers = Array.from(
       document.querySelectorAll('div[data-message-id], div[role="listitem"]')
     );
@@ -155,10 +171,23 @@
       seenBodies.add(bodyText);
 
       const senderEl = wrap.querySelector('span.gD, [email]');
+      const senderEmail = senderEl
+        ? cleanText(senderEl.getAttribute('email') || '').toLowerCase()
+        : '';
       const senderName = senderEl
         ? cleanText(senderEl.getAttribute('name') || senderEl.textContent)
         : '';
-      const prefix = senderName ? `${senderName}: ` : '';
+
+      const isSelf =
+        (selfEmail && senderEmail && senderEmail === selfEmail) ||
+        /^me$/i.test(senderName);
+
+      let prefix = 'Client: ';
+      if (isSelf) {
+        prefix = 'You: ';
+      } else if (senderName) {
+        prefix = `Client (${senderName}): `;
+      }
       messages.push(`${prefix}${bodyText}`);
     }
 
@@ -203,8 +232,8 @@
       let prefix = '';
       if (isOther) {
         prefix = sender ? `Client (${sender}): ` : 'Client: ';
-      } else if (sender) {
-        prefix = `${sender}: `;
+      } else {
+        prefix = 'You: ';
       }
 
       lines.push(`${prefix}${text}`);

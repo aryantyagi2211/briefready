@@ -265,7 +265,8 @@ function formatMoney(amount, currency) {
 let toastTimer = null;
 function showToast(msg) {
   const el = $('global-toast');
-  el.textContent = msg;
+  const txt = $('global-toast-text');
+  txt.textContent = msg;
   el.hidden = false;
   if (toastTimer) window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => {
@@ -275,12 +276,13 @@ function showToast(msg) {
 
 function showError(msg) {
   const el = $('global-error');
+  const txt = $('global-error-text');
   if (!msg) {
     el.hidden = true;
-    el.textContent = '';
+    txt.textContent = '';
     return;
   }
-  el.textContent = msg;
+  txt.textContent = msg;
   el.hidden = false;
 }
 
@@ -297,6 +299,11 @@ function switchTab(tabName) {
     copilot: ['tab-copilot', 'panel-copilot'],
   };
   if (!map[tabName]) return;
+
+  // Auto-clear transient read/validation errors when switching tabs
+  if (state.activeTab !== tabName) {
+    showError('');
+  }
 
   state.inSyncView = false;
   state.activeTab = tabName;
@@ -675,10 +682,18 @@ function clearCurrentChat() {
 /* ========================= LIVE WATCH ========================= */
 function updateWatchButtonUI(isWatching) {
   const watchBtn = $('live-watch-toggle');
+  const readBtn = $('pause-read-btn');
   const readBtnIcon = $('pause-read-icon');
   const readBtnLabel = $('pause-read-label');
+  const microHint = $('reader-micro-hint');
 
   watchBtn.setAttribute('aria-pressed', String(isWatching));
+  watchBtn.title = isWatching
+    ? 'Live Watch ON: Auto-checks this open chat for new asks'
+    : 'Live Watch: Auto-checks this open chat for new asks';
+  readBtn.title = isWatching
+    ? 'Pause Live Watch auto-checking'
+    : 'Read Active Tab: One-time snapshot of this chat';
   readBtnIcon.textContent = '';
   const paths = isWatching ? PAUSE_ICON_PATHS : PLAY_ICON_PATHS;
   for (const def of paths) {
@@ -689,6 +704,9 @@ function updateWatchButtonUI(isWatching) {
     readBtnIcon.appendChild(el);
   }
   readBtnLabel.textContent = isWatching ? 'Pause' : 'Read Active Tab';
+  microHint.textContent = isWatching
+    ? 'Live Watch active: auto-checks this open chat for new asks'
+    : 'Read Active Tab: one-time snapshot · Live Watch: auto-checks this open chat for new asks';
 }
 
 function updateLiveDiff(text, isLiveTick) {
@@ -804,10 +822,49 @@ function appendHighlightedText(container, text) {
   }
 }
 
+function isSelfSenderLabel(rawLabel) {
+  const cleaned = String(rawLabel || '').trim().toLowerCase();
+  if (!cleaned) return false;
+  if (cleaned === 'you' || cleaned === 'me') return true;
+  const wsName = String(state.workspaceHandle || '').replace(/^@/, '').trim().toLowerCase();
+  if (wsName && wsName.length >= 2 && (cleaned === wsName || cleaned.includes(`(${wsName})`))) {
+    return true;
+  }
+  return false;
+}
+
+function swapClientYouRoles() {
+  const input = $('chat-input');
+  const raw = input.value;
+  if (!raw.trim()) return;
+
+  const swapped = raw
+    .split(/\r?\n/)
+    .map((line) => {
+      const m = line.match(/^(You|Client(?:\s*\([^)]+\))?|[^:]{1,32}):\s*(.*)$/i);
+      if (!m) return line;
+      const speaker = m[1].trim();
+      const rest = m[2];
+      if (isSelfSenderLabel(speaker)) {
+        return `Client: ${rest}`;
+      }
+      return `You: ${rest}`;
+    })
+    .join('\n');
+
+  input.value = swapped;
+  updateChatCount();
+  renderThreadPreview(swapped);
+  updateExtraAskBanner(swapped);
+  saveCurrentChatDraft();
+  showToast('Swapped Client / You labels.');
+}
+
 function renderThreadPreview(rawText) {
   const box = $('thread-preview');
   box.textContent = '';
   const text = String(rawText || '').trim();
+  const swapBtn = $('swap-roles-btn');
 
   if (!text) {
     const empty = document.createElement('p');
@@ -817,9 +874,11 @@ function renderThreadPreview(rawText) {
     box.appendChild(empty);
     $('chat-vague-pill').hidden = true;
     $('chat-extra-pill').hidden = true;
+    swapBtn.hidden = true;
     return;
   }
 
+  swapBtn.hidden = false;
   const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
   const vagueTermsFound = new Set();
   let extraFound = false;
@@ -833,10 +892,10 @@ function renderThreadPreview(rawText) {
 
     const p = document.createElement('p');
     p.className = 'thread-line';
-    const speakerMatch = line.match(/^(You|Client(?:\s*\([^)]+\))?|[^:]{1,28}):\s*(.*)$/i);
+    const speakerMatch = line.match(/^(You|Client(?:\s*\([^)]+\))?|[^:]{1,32}):\s*(.*)$/i);
     if (speakerMatch) {
       const label = document.createElement('span');
-      const isYou = /^you$/i.test(speakerMatch[1].trim());
+      const isYou = isSelfSenderLabel(speakerMatch[1]);
       label.className = isYou ? 'speaker-you' : 'speaker-client';
       label.textContent = isYou ? 'You:' : 'Client:';
       p.appendChild(label);
@@ -2075,13 +2134,26 @@ document.addEventListener('DOMContentLoaded', () => {
   $('sync-back-btn').addEventListener('click', closeSyncView);
   $('session-open-sync-btn').addEventListener('click', openSyncView);
 
+  // Dismissible banners
+  $('toast-dismiss-btn').addEventListener('click', () => {
+    $('global-toast').hidden = true;
+  });
+  $('session-dismiss-btn').addEventListener('click', () => {
+    showSessionExpired(false);
+  });
+  $('error-dismiss-btn').addEventListener('click', () => {
+    showError('');
+  });
+
   // Tab 1: Chat
   $('live-watch-toggle').addEventListener('click', toggleLiveWatch);
+  $('swap-roles-btn').addEventListener('click', swapClientYouRoles);
   $('pause-read-btn').addEventListener('click', () => {
     if (state.liveWatchTimer) {
       stopLiveWatch();
       showToast('Live Watch paused.');
     } else {
+      showError('');
       void readFromActiveTab('chat-input', { silent: false });
     }
   });
