@@ -188,6 +188,7 @@ export async function callStructuredGemini<T>(
               responseMimeType: 'application/json',
               responseJsonSchema: options.responseJsonSchema,
               temperature,
+              maxOutputTokens: 4096,
               abortSignal: controller.signal,
             },
           });

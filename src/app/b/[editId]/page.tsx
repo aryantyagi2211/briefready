@@ -11,7 +11,6 @@ import {
   Copy,
   Download,
   ExternalLink,
-  FileJson,
   Loader2,
   Link2,
   RefreshCw,
@@ -526,13 +525,54 @@ function SavedBriefPageInner() {
           <div className="agreed-brief-layout grid items-start gap-6 lg:grid-cols-12">
             <div
               ref={leftStackRef}
-              className="paper-sticky-stack space-y-5 lg:sticky lg:top-6 lg:col-span-5 lg:self-start lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto print:static print:max-h-none print:overflow-visible"
+              className="paper-sticky-stack scrollbar-hidden space-y-5 lg:sticky lg:top-6 lg:col-span-5 lg:self-start lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto print:static print:max-h-none print:overflow-visible"
             >
               <SourceRequestPanel
                 brief={session.brief}
                 activeQuote={activeQuote}
                 onClearActiveQuote={() => setActiveQuote(null)}
                 sticky={false}
+              />
+              <DeliverablesAndExclusions
+                brief={session.brief}
+                showDeliverables
+                showExclusions={false}
+                onToggleDeliverable={(id) =>
+                  updateBrief((prev) => ({
+                    ...prev,
+                    deliverables: prev.deliverables.map((d) =>
+                      d.id === id ? { ...d, checked: !d.checked } : d
+                    ),
+                  }))
+                }
+                onUpdateDeliverable={(id, text) =>
+                  updateBrief((prev) => ({
+                    ...prev,
+                    deliverables: prev.deliverables.map((d) =>
+                      d.id === id ? { ...d, text, source: 'freelancer_edit' } : d
+                    ),
+                  }))
+                }
+                onAddDeliverable={(text) => {
+                  const trimmed = text.trim();
+                  if (!trimmed) return;
+                  updateBrief((prev) => ({
+                    ...prev,
+                    deliverables: [
+                      ...prev.deliverables,
+                      { id: makeId('del'), text: trimmed, checked: false, source: 'freelancer_edit' },
+                    ],
+                  }));
+                }}
+                onDeleteDeliverable={(id) =>
+                  updateBrief((prev) => ({
+                    ...prev,
+                    deliverables: prev.deliverables.filter((d) => d.id !== id),
+                  }))
+                }
+                onUpdateExclusion={() => undefined}
+                onAddExclusion={() => undefined}
+                onDeleteExclusion={() => undefined}
               />
               <QuestionsAndExportBar
                 brief={session.brief}
@@ -572,22 +612,6 @@ function SavedBriefPageInner() {
                 >
                   <Download className="h-4 w-4" />
                   Save as PDF
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDownloadMarkdown}
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                >
-                  <Download className="h-4 w-4" />
-                  Download .md
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExportJson}
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                >
-                  <FileJson className="h-4 w-4" />
-                  Export .json
                 </button>
                 {saveMessage && (
                   <span
@@ -823,6 +847,8 @@ function SavedBriefPageInner() {
 
                 <DeliverablesAndExclusions
                   brief={session.brief}
+                  showDeliverables={false}
+                  showExclusions
                   onToggleDeliverable={(id) =>
                     updateBrief((prev) => ({
                       ...prev,
@@ -892,6 +918,15 @@ function SavedBriefPageInner() {
                   }
                 />
 
+              </div>
+            )}
+            {activeTab === 'questions' && (
+              <div
+                role="tabpanel"
+                id="workspace-panel-questions"
+                aria-labelledby="workspace-tab-questions"
+                className="pt-3"
+              >
                 <QuestionsAndExportBar
                   brief={session.brief}
                   onUpdateQuestion={updateQuestion}

@@ -51,6 +51,15 @@ html::-webkit-scrollbar-thumb:hover {
   background: #9c896b;
 }
 
+.scrollbar-hidden {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hidden::-webkit-scrollbar {
+  display: none;
+}
+
 @media (min-width: 64rem) {
   .paper-sticky-stack {
     position: sticky;

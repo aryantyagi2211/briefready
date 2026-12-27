@@ -13,6 +13,8 @@ interface DeliverablesAndExclusionsProps {
   onUpdateExclusion: (id: string, text: string) => void;
   onAddExclusion: (text: string) => void;
   onDeleteExclusion: (id: string) => void;
+  showDeliverables?: boolean;
+  showExclusions?: boolean;
 }
 
 export function DeliverablesAndExclusions({
@@ -24,6 +26,8 @@ export function DeliverablesAndExclusions({
   onUpdateExclusion,
   onAddExclusion,
   onDeleteExclusion,
+  showDeliverables = true,
+  showExclusions = true,
 }: DeliverablesAndExclusionsProps) {
   const [newDeliverable, setNewDeliverable] = useState('');
   const [newExclusion, setNewExclusion] = useState('');
@@ -44,8 +48,7 @@ export function DeliverablesAndExclusions({
 
   return (
     <div className="space-y-5">
-      {/* Deliverables Checklist */}
-      <section
+      {showDeliverables && <section
         aria-label="Deliverables Checklist"
         className="paper-sheet p-5"
       >
@@ -119,10 +122,10 @@ export function DeliverablesAndExclusions({
             Add deliverable
           </button>
         </form>
-      </section>
+      </section>}
 
       {/* Not Included (Out of Scope) */}
-      <section
+      {showExclusions && <section
         aria-label="Not Included"
         className="paper-sheet bg-[#f3ece0] p-5"
       >
@@ -192,7 +195,7 @@ export function DeliverablesAndExclusions({
             Add exclusion
           </button>
         </form>
-      </section>
+      </section>}
     </div>
   );
 }
