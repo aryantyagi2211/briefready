@@ -8,8 +8,15 @@
   </head>
   <body>
     <header class="sp-header">
+      <span class="tape-strip header-tape" aria-hidden="true"></span>
       <div class="sp-brand">
-        <span class="sp-logo" aria-hidden="true">B</span>
+        <img
+          src="icons/icon48.png"
+          alt="BriefReady"
+          class="sp-logo-img"
+          width="30"
+          height="30"
+        />
         <div>
           <h1>BriefReady</h1>
           <p class="sp-subtitle">Active-tab only · Zero scraping</p>
@@ -148,7 +155,8 @@
 
       <!-- TAB 1: LIVE BRIEF INTAKE -->
       <section id="panel-intake" class="panel" role="tabpanel" aria-labelledby="tab-intake">
-        <div class="card">
+        <div class="card card-taped">
+          <span class="tape-strip card-tape" aria-hidden="true"></span>
           <div class="btn-row">
             <button type="button" id="read-chat-btn" class="btn btn-primary">
               Read Active Chat
@@ -210,7 +218,8 @@
         </div>
 
         <div id="report-content" class="stack" hidden>
-          <div class="card">
+          <div class="card card-taped">
+            <span class="tape-strip card-tape" aria-hidden="true"></span>
             <div class="row-between">
               <span class="section-title">Brief Readiness</span>
               <span id="readiness-pct" class="badge badge-blue">0%</span>
