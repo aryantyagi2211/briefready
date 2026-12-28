@@ -105,6 +105,7 @@ export function MyBriefsDrawer({ onWorkspaceStatus }: MyBriefsDrawerProps) {
   const [pin, setPin] = useState('');
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -152,6 +153,7 @@ export function MyBriefsDrawer({ onWorkspaceStatus }: MyBriefsDrawerProps) {
     event.preventDefault();
     setIsBusy(true);
     setError(null);
+    setNotice(null);
     try {
       const response = await fetch('/api/workspace/sync', {
         method: 'POST',
@@ -165,7 +167,32 @@ export function MyBriefsDrawer({ onWorkspaceStatus }: MyBriefsDrawerProps) {
       }
       setPin('');
       setInputHandle('');
+
+      // Auto-link the currently open /b/[editId] brief after signing in
+      const match =
+        typeof window !== 'undefined'
+          ? window.location.pathname.match(/^\/b\/([a-f0-9]{32})(?:\/|$)/)
+          : null;
+      let linkedCurrent = false;
+      if (match?.[1]) {
+        try {
+          const linkRes = await fetch('/api/workspace/link', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ editId: match[1] }),
+          });
+          if (linkRes.ok) {
+            linkedCurrent = true;
+          }
+        } catch {
+          // Non-fatal; user still signed in cleanly
+        }
+      }
+
       await refresh();
+      if (linkedCurrent) {
+        setNotice('Saved this brief to your workspace.');
+      }
     } catch {
       setError('Network error while connecting this sync workspace.');
     } finally {
@@ -275,6 +302,11 @@ export function MyBriefsDrawer({ onWorkspaceStatus }: MyBriefsDrawerProps) {
                     </div>
                   </div>
                   <div>
+                    {notice && (
+                      <p className="mb-3 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900">
+                        {notice}
+                      </p>
+                    )}
                     <h3 className="text-xs font-bold uppercase tracking-wide text-[#574e42]">
                       Synced Briefs
                     </h3>
