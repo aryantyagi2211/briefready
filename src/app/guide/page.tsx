@@ -764,6 +764,45 @@ export default function GuidePage() {
           </div>
         </section>
 
+        {/* Chrome Extension Guide Card */}
+        <section className="relative paper-sheet-shadow-sm">
+          <span
+            aria-hidden="true"
+            className="paper-tape absolute -top-2 left-10 z-10 h-4 w-20 -rotate-1"
+          />
+          <div className="paper-sheet flex flex-col items-start justify-between gap-4 border-t-4 border-t-[#2463eb] p-5 sm:flex-row sm:items-center sm:p-6">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#eff6ff] text-[#2463eb] ring-1 ring-[#bfdbfe]">
+                  <Puzzle className="h-4 w-4" />
+                </span>
+                <h2 className="font-[family-name:var(--font-display)] text-2xl leading-snug text-[#1e1914] sm:text-3xl">
+                  Want to test the Chrome Side-Panel Extension?
+                </h2>
+              </div>
+              <p className="max-w-2xl text-sm text-[#574e42]">
+                Read WhatsApp Web, Gmail &amp; LinkedIn chats live, get Co-Pilot draft replies, and create Change Orders right inside your chat tab.
+              </p>
+            </div>
+            <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+              <Link
+                href="/guide/extension"
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border-[1.5px] border-[#1e1914] bg-[#2463eb] px-5 py-2.5 text-sm font-semibold text-white shadow-[2px_3px_0_rgba(31,28,24,0.14)] transition hover:bg-[#1d4ed8]"
+              >
+                Open Extension Guide →
+              </Link>
+              <a
+                href="/briefready-extension.zip"
+                download
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-[#8c7f6a] bg-white px-4 py-2.5 text-xs font-semibold text-[#1e1914] transition hover:bg-[#f3ece0]"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Download .zip
+              </a>
+            </div>
+          </div>
+        </section>
+
         {/* Bold CTA Footer */}
         <section className="paper-sheet paper-sheet-shadow flex flex-col items-center justify-between gap-4 p-6 text-center sm:flex-row sm:p-7 sm:text-left">
           <div className="space-y-1">
