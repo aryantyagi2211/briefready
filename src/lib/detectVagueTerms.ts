@@ -50,6 +50,21 @@ const VAGUE_TERM_RULES: VagueTermRule[] = [
     prompt:
       'Which exact elements from the reference do you like (layout, colors, features, or tone)?',
   },
+  {
+    phrase: 'if possible',
+    prompt:
+      'Should this be included as a confirmed deliverable (with adjusted budget/timeline) or treated as an optional add-on?',
+  },
+  {
+    phrase: 'agar ho sake',
+    prompt:
+      'Is this a confirmed requirement for the current quote, or an optional add-on for later?',
+  },
+  {
+    phrase: 'ho sake to',
+    prompt:
+      'Is this a confirmed requirement for the current quote, or an optional add-on for later?',
+  },
 
   // English single-word terms
   {
@@ -166,6 +181,16 @@ const VAGUE_TERM_RULES: VagueTermRule[] = [
     phrase: 'etc',
     prompt:
       'Replace "etc" with the complete list of items so nothing is missed or unexpectedly added later.',
+  },
+  {
+    phrase: 'maybe',
+    prompt:
+      'Confirm whether this item is definitely in scope or left out before locking the quote.',
+  },
+  {
+    phrase: 'possibly',
+    prompt:
+      'Confirm whether this item is definitely in scope or left out before locking the quote.',
   },
 
   // Hinglish terms

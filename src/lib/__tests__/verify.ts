@@ -204,6 +204,27 @@ check('detectVagueTerms respects word boundaries and prefers multi-word phrases'
   assert.ok(terms.includes('etc'));
 });
 
+check('detectVagueTerms flags conditional EN and Hinglish asks as unclear', () => {
+  const conditional =
+    'Add online payment gateway if possible. Agar ho sake to dark mode bhi, ya ho sake to blog maybe, possibly newsletter.';
+  const flags = detectVagueTerms(conditional);
+  const terms = flags.map((f) => f.term.toLowerCase());
+
+  for (const expected of [
+    'if possible',
+    'agar ho sake',
+    'ho sake to',
+    'maybe',
+    'possibly',
+  ]) {
+    assert.ok(terms.includes(expected), `Expected conditional term "${expected}" to be flagged`);
+  }
+
+  for (const f of flags) {
+    assert.equal(conditional.slice(f.startIndex, f.endIndex), f.term);
+  }
+});
+
 // ---------------------------------------------------------------------------
 // 5. End-to-end deterministic pipeline on all 3 samples
 // ---------------------------------------------------------------------------
